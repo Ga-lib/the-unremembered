@@ -1,4 +1,5 @@
 import type { ClueDef, Condition, EventDef, QuestionDef, Response, SceneDef } from '../engine/types';
+import { chapter3Thresholds } from './thresholds';
 
 const TIME = '17 Oct 2012, 03:17';
 const childFinished: Condition = { flag: 'letChildFinish' };
@@ -9,9 +10,10 @@ const childTrustEnough: Condition = { atLeast: ['childTrust', 2] };
 const childStatement: Response = {
   id: 'child.statement',
   lines: [
-    { by: 'child', text: "Galib? You said you'd come after the second sound." },
+    { by: 'child', text: "You said you'd come after the second sound." },
+    { by: 'child', text: 'I heard it twice. The second one was farther away.' },
   ],
-  effects: [{ clue: 'C16' }, { set: 'childSpoke' }],
+  effects: [{ set: 'letChildFinish' }, { clue: 'C16' }, { clue: 'C18' }, { set: 'childSpoke' }, { add: ['childTrust', 2], id: 'letChildFinish' }],
 };
 
 export const corridorVisit: SceneDef = {
@@ -35,9 +37,9 @@ export const corridorVisit: SceneDef = {
       id: 'corridorDoor', name: 'Nearest corridor door',
       aliases: ['nearest door', 'first door', 'new door', 'corridor door', 'door with the pencil mark', 'door', 'pencil mark'],
       look: [
-        { id: 'door.first', lines: [{ by: 'narrator', text: 'The door has a small pencil mark at child height. It resembles a letter R.' }, { by: 'child', text: 'Galib?' }], effects: [{ set: 'childSpoke' }] },
-        { id: 'door.second', lines: [{ by: 'narrator', text: 'There is no handle on this side. The pencil outline of one is still visible.' }], effects: [{ clue: 'C19' }] },
-        { id: 'door.changed', when: { flag: 'childSpoke' }, lines: [{ by: 'narrator', text: 'A thin line of light appears beneath the door. You hear a quiet breath on the other side.' }] },
+        { id: 'door.first', when: { looks: ['corridorDoor', 0] }, lines: [{ by: 'narrator', text: 'The door has a small pencil mark at child height. It resembles a letter R.' }, { by: 'child', text: 'Galib?' }], effects: [{ set: 'childSpoke' }] },
+        { id: 'door.second', when: { looks: ['corridorDoor', 1] }, lines: [{ by: 'narrator', text: 'There is no handle on this side. The pencil outline of one is still visible.' }], effects: [{ clue: 'C19' }] },
+        { id: 'door.changed', when: { all: [{ looks: ['corridorDoor', 2] }, { flag: 'childSpoke' ] }, lines: [{ by: 'narrator', text: 'A thin line of light appears beneath the door. You hear a quiet breath on the other side.' }] },
       ],
     },
     {
@@ -45,18 +47,18 @@ export const corridorVisit: SceneDef = {
       aliases: ['small hand', 'child hand', 'hand under the door', 'fingers beneath the door', 'hand'],
       when: { flag: 'childSpoke' },
       look: [
-        { id: 'hand.first', lines: [{ by: 'narrator', text: 'A small hand appears beneath the door. The fingers curl around the edge.' }] },
-        { id: 'hand.second', lines: [{ by: 'narrator', text: 'The hand withdraws. A faint pencil mark remains on the floor.' }] },
-        { id: 'hand.changed', when: childFinished, lines: [{ by: 'narrator', text: 'The hand does not return. The door remains closed.' }] },
+        { id: 'hand.first', when: { looks: ['hand', 0] }, lines: [{ by: 'narrator', text: 'A small hand appears beneath the door. The fingers curl around the edge.' }] },
+        { id: 'hand.second', when: { looks: ['hand', 1] }, lines: [{ by: 'narrator', text: 'The hand withdraws. A faint pencil mark remains on the floor.' }] },
+        { id: 'hand.changed', when: { all: [{ looks: ['hand', 2] }, childFinished, lines: [{ by: 'narrator', text: 'The hand does not return. The door remains closed.' }] },
       ],
     },
     {
       id: 'envelope', name: 'Envelope',
       aliases: ['envelope', 'letter', 'paper envelope', 'sealed envelope', 'the note'],
       look: [
-        { id: 'envelope.first', lines: [{ by: 'narrator', text: 'The envelope lies on the floor. It has no name or address.' }] },
-        { id: 'envelope.second', lines: [{ by: 'wall', text: 'LET HER FINISH.' }, { by: 'narrator', text: 'Inside, in a smaller hand: “Let her finish. If you answer before she finishes, you will remember the wrong order.”' }], effects: [{ clue: 'C17' }, { set: 'envelopeOpened' }] },
-        { id: 'envelope.changed', when: childFinished, lines: [{ by: 'narrator', text: 'The envelope is empty. The writing remains visible through the paper.' }] },
+        { id: 'envelope.first', when: { looks: ['envelope', 0] }, lines: [{ by: 'narrator', text: 'The envelope lies on the floor. It has no name or address.' }] },
+        { id: 'envelope.second', when: { looks: ['envelope', 1] }, lines: [{ by: 'wall', text: 'LET HER FINISH.' }, { by: 'narrator', text: 'Inside, in a smaller hand: “Let her finish. If you answer before she finishes, you will remember the wrong order.”' }], effects: [{ clue: 'C17' }, { set: 'envelopeOpened' }] },
+        { id: 'envelope.changed', when: { all: [{ looks: ['envelope', 2] }, childFinished, lines: [{ by: 'narrator', text: 'The envelope is empty. The writing remains visible through the paper.' }] },
       ],
     },
     {
@@ -64,27 +66,27 @@ export const corridorVisit: SceneDef = {
       aliases: ['envelope back', 'back of envelope', 'reverse of the envelope', 'reverse side', 'back of the note'],
       when: { flag: 'envelopeOpened' },
       look: [
-        { id: 'envelopeBack.first', lines: [{ by: 'wall', text: 'I waited until Ma came.' }, { by: 'narrator', text: 'The sentence is written in a different, younger hand.' }], effects: [{ clue: 'C21' }, { set: 'childNoteKnown' }] },
-        { id: 'envelopeBack.second', lines: [{ by: 'narrator', text: 'The paper is thin. The writing on the other side shows through, backwards and faint.' }] },
-        { id: 'envelopeBack.changed', when: { flag: 'childNoteKnown' }, lines: [{ by: 'narrator', text: 'The sentence is still there. It does not say who was to blame.' }] },
+        { id: 'envelopeBack.first', when: { looks: ['envelopeBack', 0] }, lines: [{ by: 'wall', text: 'I waited until Ma came.' }, { by: 'narrator', text: 'The sentence is written in a different, younger hand.' }], effects: [{ clue: 'C21' }, { set: 'childNoteKnown' }] },
+        { id: 'envelopeBack.second', when: { looks: ['envelopeBack', 1] }, lines: [{ by: 'narrator', text: 'The paper is thin. The writing on the other side shows through, backwards and faint.' }] },
+        { id: 'envelopeBack.changed', when: { all: [{ looks: ['envelopeBack', 2] }, { flag: 'childNoteKnown' ] ] ] }, lines: [{ by: 'narrator', text: 'The sentence is still there. It does not say who was to blame.' }] },
       ],
     },
     {
       id: 'floor', name: 'Corridor floor',
       aliases: ['floor', 'dust', 'trail', 'dust trail', 'footprint', 'footprints', 'stairs'],
       look: [
-        { id: 'floor.first', lines: [{ by: 'narrator', text: 'The floor is dusty. A narrow trail runs towards the stairs.' }] },
-        { id: 'floor.second', lines: [{ by: 'narrator', text: 'The dust shifts towards the stairs, but there is no matching footprint.' }], effects: [{ clue: 'C22' }] },
-        { id: 'floor.changed', when: { flag: 'enteredSecondRoom' }, lines: [{ by: 'narrator', text: 'The trail ends at the bedroom threshold. It does not continue inside.' }] },
+        { id: 'floor.first', when: { looks: ['floor', 0] }, lines: [{ by: 'narrator', text: 'The floor is dusty. A narrow trail runs towards the stairs.' }] },
+        { id: 'floor.second', when: { looks: ['floor', 1] }, lines: [{ by: 'narrator', text: 'The dust shifts towards the stairs, but there is no matching footprint.' }], effects: [{ clue: 'C22' }] },
+        { id: 'floor.changed', when: { all: [{ looks: ['floor', 2] }, { flag: 'enteredSecondRoom' ] }, lines: [{ by: 'narrator', text: 'The trail ends at the bedroom threshold. It does not continue inside.' }] },
       ],
     },
     {
       id: 'doorframe', name: 'Doorframe',
       aliases: ['door frame', 'frame', 'doorframe', 'height mark', 'pencil height mark', '124 cm'],
       look: [
-        { id: 'frame.first', lines: [{ by: 'wall', text: '124 cm' }, { by: 'narrator', text: 'A pencil mark on the frame.' }], effects: [{ clue: 'C20' }] },
-        { id: 'frame.second', lines: [{ by: 'narrator', text: 'The mark is drawn at a child’s height. The pencil line is uneven.' }] },
-        { id: 'frame.changed', when: { flag: 'nArrived' }, lines: [{ by: 'narrator', text: 'A second line appears above it. It has no measurement.' }] },
+        { id: 'frame.first', when: { looks: ['doorframe', 0] }, lines: [{ by: 'wall', text: '124 cm' }, { by: 'narrator', text: 'A pencil mark on the frame.' }], effects: [{ clue: 'C20' }] },
+        { id: 'frame.second', when: { looks: ['doorframe', 1] }, lines: [{ by: 'narrator', text: 'The mark is drawn at a child’s height. The pencil line is uneven.' }] },
+        { id: 'frame.changed', when: { all: [{ looks: ['doorframe', 2] }, { flag: 'nArrived' ] }, lines: [{ by: 'narrator', text: 'A second line appears above it. It has no measurement.' }] },
       ],
     },
     {
@@ -92,9 +94,9 @@ export const corridorVisit: SceneDef = {
       aliases: ['n coat', 'his coat', 'tall figure', 'the man in the dark coat'],
       when: { flag: 'nArrived' },
       look: [
-        { id: 'n.first', lines: [{ by: 'narrator', text: 'N stands in the corridor. His face is obscured by shadow.' }] },
-        { id: 'n.second', lines: [{ by: 'narrator', text: 'His coat sleeve has a small tear. You cannot see what lies beneath it.' }] },
-        { id: 'n.changed', when: { flag: 'photoShownToN' }, lines: [{ by: 'n', text: 'I remember this.' }, { by: 'narrator', text: 'He looks at the left cuff. He does not explain what he means.' }] },
+        { id: 'n.first', when: { looks: ['n', 0] }, lines: [{ by: 'narrator', text: 'N stands in the corridor. His face is obscured by shadow.' }] },
+        { id: 'n.second', when: { looks: ['n', 1] }, lines: [{ by: 'narrator', text: 'His coat sleeve has a small tear. You cannot see what lies beneath it.' }] },
+        { id: 'n.changed', when: { all: [{ looks: ['n', 2] }, { flag: 'photoShownToN' ] }, lines: [{ by: 'n', text: 'I remember this.' }, { by: 'narrator', text: 'He looks at the left cuff. He does not explain what he means.' }] },
       ],
     },
     {
@@ -102,9 +104,9 @@ export const corridorVisit: SceneDef = {
       aliases: ['far door', 'second door', 'bedroom door', 'second bedroom door', 'open door at the end'],
       when: { flag: 'roomOpen' },
       look: [
-        { id: 'room.doorFirst', lines: [{ by: 'narrator', text: 'N has opened the door. The room beyond looks identical to yours.' }] },
-        { id: 'room.doorSecond', lines: [{ by: 'narrator', text: 'The handle feels warm. The corridor behind you becomes quieter.' }] },
-        { id: 'room.doorChanged', when: { flag: 'handMoved' }, lines: [{ by: 'narrator', text: 'The doorframe has no pencil marks. The room’s measurements appear slightly different.' }] },
+        { id: 'room.doorFirst', when: { looks: ['farDoor', 0] }, lines: [{ by: 'narrator', text: 'N has opened the door. The room beyond looks identical to yours.' }] },
+        { id: 'room.doorSecond', when: { looks: ['farDoor', 1] }, lines: [{ by: 'narrator', text: 'The handle feels warm. The corridor behind you becomes quieter.' }] },
+        { id: 'room.doorChanged', when: { all: [{ looks: ['farDoor', 2] }, { flag: 'handMoved' ] }, lines: [{ by: 'narrator', text: 'The doorframe has no pencil marks. The room’s measurements appear slightly different.' }] },
       ],
     },
     {
@@ -112,9 +114,9 @@ export const corridorVisit: SceneDef = {
       aliases: ['sleeping figure', 'sleeping duplicate', 'duplicate', 'second galib', 'man on the bed', 'figure on the bed'],
       when: duplicateVisible,
       look: [
-        { id: 'sleeper.first', lines: [{ by: 'narrator', text: 'A figure lies on the bed wearing your shirt. Its face is turned towards the wall.' }, { by: 'galib', text: 'That’s me.' }, { by: 'n', text: 'Which one?' }], effects: [{ clue: 'C23' }] },
-        { id: 'sleeper.second', lines: [{ by: 'narrator', text: 'The left cuff has an empty buttonhole. The same detail appears in the photograph.' }, { by: 'narrator', text: 'The figure does not wake.' }, { by: 'voice', text: 'Which one of us did you leave in the room?' }], effects: [{ clue: 'C24' }] },
-        { id: 'sleeper.changed', when: { flag: 'handMoved' }, lines: [{ by: 'narrator', text: 'One hand is closed around an empty space. The fingers have moved once.' }, { by: 'narrator', text: 'You cannot see what the hand might have held.' }] },
+        { id: 'sleeper.first', when: { looks: ['sleeper', 0] }, lines: [{ by: 'narrator', text: 'A figure lies on the bed wearing your shirt. Its face is turned towards the wall.' }, { by: 'galib', text: 'That’s me.' }, { by: 'n', text: 'Which one?' }], effects: [{ clue: 'C23' }] },
+        { id: 'sleeper.second', when: { looks: ['sleeper', 1] }, lines: [{ by: 'narrator', text: 'The left cuff has an empty buttonhole. The same detail appears in the photograph.' }, { by: 'narrator', text: 'The figure does not wake.' }, { by: 'voice', text: 'Which one of us did you leave in the room?' }], effects: [{ clue: 'C24' }] },
+        { id: 'sleeper.changed', when: { all: [{ looks: ['sleeper', 2] }, { flag: 'handMoved' ] }, lines: [{ by: 'narrator', text: 'One hand is closed around an empty space. The fingers have moved once.' }, { by: 'narrator', text: 'You cannot see what the hand might have held.' }] },
       ],
     },
     {
@@ -122,9 +124,9 @@ export const corridorVisit: SceneDef = {
       aliases: ['sleeper hand', 'duplicate hand', 'closed hand', 'his hand', 'hand on the bed', 'fist'],
       when: duplicateVisible,
       look: [
-        { id: 'sleeper.handFirst', lines: [{ by: 'narrator', text: 'One hand is closed around an empty space.' }, { by: 'galib', text: 'It isn’t holding anything.' }], effects: [{ clue: 'C25' }] },
-        { id: 'sleeper.handSecond', lines: [{ by: 'narrator', text: 'The fingers are pressed together. There is no mark in the palm.' }] },
-        { id: 'sleeper.handChanged', when: { flag: 'handMoved' }, lines: [{ by: 'narrator', text: 'The hand has opened. There is nothing inside.' }] },
+        { id: 'sleeper.handFirst', when: { looks: ['sleeperHand', 0] }, lines: [{ by: 'narrator', text: 'One hand is closed around an empty space.' }, { by: 'galib', text: 'It isn’t holding anything.' }], effects: [{ clue: 'C25' }] },
+        { id: 'sleeper.handSecond', when: { looks: ['sleeperHand', 1] }, lines: [{ by: 'narrator', text: 'The fingers are pressed together. There is no mark in the palm.' }] },
+        { id: 'sleeper.handChanged', when: { all: [{ looks: ['sleeperHand', 2] }, { flag: 'handMoved' ] }, lines: [{ by: 'narrator', text: 'The hand has opened. There is nothing inside.' }] },
       ],
     },
     {
@@ -132,9 +134,9 @@ export const corridorVisit: SceneDef = {
       aliases: ['second wardrobe', 'room wardrobe', 'wardrobe in the second room', 'wardrobe'],
       when: { flag: 'enteredSecondRoom' },
       look: [
-        { id: 'wardrobe.first', lines: [{ by: 'narrator', text: 'The wardrobe door is closed. It resembles the one in your bedroom.' }] },
-        { id: 'wardrobe.second', lines: [{ by: 'narrator', text: 'The door is now ajar. You do not remember opening it.' }] },
-        { id: 'wardrobe.changed', when: { looks: ['roomWardrobe', 2] }, lines: [{ by: 'narrator', text: 'The wardrobe is closed again. The reflection shows it open.' }] },
+        { id: 'wardrobe.first', when: { looks: ['roomWardrobe', 0] }, lines: [{ by: 'narrator', text: 'The wardrobe door is closed. It resembles the one in your bedroom.' }] },
+        { id: 'wardrobe.second', when: { looks: ['roomWardrobe', 1] }, lines: [{ by: 'narrator', text: 'The door is now ajar. You do not remember opening it.' }] },
+        { id: 'wardrobe.changed', when: { all: [{ looks: ['roomWardrobe', 2] }, { looks: ['roomWardrobe', 2] ] }, lines: [{ by: 'narrator', text: 'The wardrobe is closed again. The reflection shows it open.' }] },
       ],
     },
   ],
@@ -142,6 +144,7 @@ export const corridorVisit: SceneDef = {
     {
       id: 'listenChild', label: 'Listen at the door', intents: ['listen'], target: 'corridorDoor',
       phrases: ['listen at the door', 'listen to the child', 'hear the child', 'listen through the door'],
+      when: { all: [{ not: { flag: 'answeredChildEarly' } }, { not: { flag: 'letChildFinish' } }] },
       responses: [{ ...childStatement, id: 'child.listen' }],
     },
     {
@@ -283,10 +286,11 @@ export const corridorVisit: SceneDef = {
     { id: 'ch3.openFarDoor', when: { all: [{ flag: 'nArrived' }, { not: { flag: 'roomOpen' } }] }, response: { id: 'room.nOpens', lines: [{ by: 'narrator', text: 'N reaches past you and opens the far door. Beyond it is another bedroom.' }, { by: 'n', text: 'I got out of bed.' }], effects: [{ set: 'roomOpen' }] } },
     { id: 'ch3.nArrives', when: { flag: 'nQueued' }, response: { id: 'n.arrives', lines: [{ by: 'narrator', text: 'A tall figure stands behind you. You did not hear footsteps. He wears a dark coat.' }, { by: 'n', text: 'You shouldn’t answer yet.' }, { by: 'galib', text: 'Who are you?' }, { by: 'n', text: 'I’m N.' }, { by: 'galib', text: 'What is N?' }, { by: 'n', text: 'The decision you never made.' }, { by: 'galib', text: 'You opened the door?' }, { by: 'n', text: 'I remember doing it.' }], effects: [{ set: 'nArrived' }, { set: 'nIntroduced' }] } },
     { id: 'ch3.queueN', when: { all: [{ clue: 'C16' }, { clue: 'C17' }, { not: { flag: 'nQueued' } }] }, response: { id: 'n.queued', lines: [], effects: [{ set: 'nQueued' }] } },
-    { id: 'ch3.sleeperMoves', when: { all: [{ clue: 'C23' }, { not: { flag: 'handMoved' } }] }, response: { id: 'sleeper.moves', lines: [{ by: 'narrator', text: 'While you look at the bed, the sleeping figure moves one closed hand. Once. Then it is still.' }], effects: [{ set: 'handMoved' }] } },
+    { id: 'ch3.sleeperMoves', when: { all: [{ clue: 'C23' }, { turns: 10 }, { not: { flag: 'handMoved' } }] }, response: { id: 'sleeper.moves', lines: [{ by: 'narrator', text: 'While you look at the bed, the sleeping figure moves one closed hand. Once. Then it is still.' }], effects: [{ set: 'handMoved' }] } },
     { id: 'ch3.doorMissing', when: { all: [{ flag: 'handMoved' }, { not: { flag: 'doorMissing' } }] }, response: { id: 'room.doorMissing', lines: [{ by: 'narrator', text: 'You look back towards the corridor. One of the three doors is missing.' }], effects: [{ set: 'doorMissing' }] } },
     { id: 'ch3.X05', when: { all: [{ clue: 'C18' }, { clue: 'C22' }] }, response: { id: 'n.X05', lines: [{ by: 'narrator', text: 'The Child remembers a second sound farther away. The dust points towards the stairs, but leaves no footprint. Neither account identifies what made the sound.' }], effects: [{ clue: 'X05' }, { add: ['contradictionIndex', 1], id: 'X05' }, { question: 'Q09' }] } },
     { id: 'ch3.X06', when: { all: [{ clue: 'C10' }, { clue: 'C23' }] }, response: { id: 'n.X06', lines: [{ by: 'narrator', text: 'The photograph and the sleeping figure show the same empty buttonhole. The match connects the images. It does not tell you which account came first.' }], effects: [{ clue: 'X06' }, { add: ['contradictionIndex', 1], id: 'X06' }, { question: 'Q10' }] } },
+    ...chapter3Thresholds,
   ],
 };
 
