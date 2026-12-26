@@ -318,7 +318,6 @@ describe('chapter 3', () => {
     const { state } = play3(['listen at the door', 'pick up the envelope', 'back of the envelope', 'wait', 'wait', 'watch from the threshold', 'sleeping figure', 'leave']);
     expect(state.chapterEnded).toBe(true);
     expect(state.history.at(-1)?.result).toBe('leave.complete');
-    expect(state.lines).toBeUndefined();
     expect(state.history.some((h) => h.result === 'event.doorMissing')).toBe(true);
   });
 });

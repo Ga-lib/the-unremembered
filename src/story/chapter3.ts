@@ -26,7 +26,7 @@ export const corridorVisit: SceneDef = {
     { by: 'child', text: 'Galib?' },
   ],
   characters: [
-    { id: 'child', name: 'the Child', aliases: ['child', 'girl', 'little girl', 'the girl', 'voice behind the door'], when: { not: { flag: 'letChildFinish' } } },
+    { id: 'child', name: 'the Child', aliases: ['child', 'girl', 'little girl', 'the girl', 'voice behind the door'], when: { flag: 'childSpoke' } },
     { id: 'n', name: 'N', aliases: ['n', 'the tall figure', 'man in the coat', 'tall man'], when: { flag: 'nArrived' } },
     { id: 'sleeper', name: 'the sleeping duplicate', aliases: ['sleeping duplicate', 'duplicate', 'sleeping figure', 'second galib', 'sleeping galib'], when: duplicateVisible },
   ],
@@ -36,7 +36,7 @@ export const corridorVisit: SceneDef = {
       aliases: ['nearest door', 'first door', 'new door', 'corridor door', 'door with the pencil mark', 'door', 'pencil mark'],
       look: [
         { id: 'door.first', lines: [{ by: 'narrator', text: 'The door has a small pencil mark at child height. It resembles a letter R.' }, { by: 'child', text: 'Galib?' }], effects: [{ set: 'childSpoke' }] },
-        { id: 'door.second', lines: [{ by: 'narrator', text: 'The mark is scratched into the wood. It is not written in ink.' }] },
+        { id: 'door.second', lines: [{ by: 'narrator', text: 'There is no handle on this side. The pencil outline of one is still visible.' }], effects: [{ clue: 'C19' }] },
         { id: 'door.changed', when: { flag: 'childSpoke' }, lines: [{ by: 'narrator', text: 'A thin line of light appears beneath the door. You hear a quiet breath on the other side.' }] },
       ],
     },
@@ -191,7 +191,7 @@ export const corridorVisit: SceneDef = {
       responses: [{ id: 'child.note', lines: [{ by: 'child', text: 'I waited until Ma came.' }], effects: [{ clue: 'C21' }, { set: 'childNoteKnown' }] }],
     },
     {
-      id: 'trustN', label: 'Trust N', intents: ['answer', 'agree'], target: 'n',
+      id: 'trustN', label: 'Trust N', intents: ['answer'], target: 'n',
       phrases: ['trust n', 'believe n', 'take n at his word', 'trust him'],
       when: { all: [{ flag: 'nArrived' }, { not: { flag: 'challengedN' } }, { not: { flag: 'trustedN' } }] },
       responses: [{ id: 'n.trust', lines: [{ by: 'galib', text: 'I’ll hear you out.' }, { by: 'n', text: 'Good. I remember opening it. You do not have to call that proof.' }], effects: [{ set: 'trustedN' }, { add: ['nTrust', 2], id: 'trustedN' }] }],
@@ -221,13 +221,13 @@ export const corridorVisit: SceneDef = {
       responses: [{ id: 'n.which', lines: [{ by: 'n', text: 'I don’t know which version you mean.' }] }],
     },
     {
-      id: 'enterRoom', label: 'Enter the second bedroom', intents: ['open', 'enter', 'go', 'leave'], target: 'farDoor',
+      id: 'enterRoom', label: 'Enter the second bedroom', intents: ['open', 'leave'], target: 'farDoor',
       phrases: ['enter the second bedroom', 'go into the second room', 'step inside', 'enter the room'],
       when: { all: [{ flag: 'roomOpen' }, { not: { flag: 'watchedFromThreshold' } }, { not: { flag: 'enteredSecondRoom' } }] },
       responses: [{ id: 'room.enter', lines: [{ by: 'narrator', text: 'You step into the second bedroom. The air is warmer than the corridor.' }], effects: [{ set: 'enteredSecondRoom' }, { add: ['identityDrift', 1], id: 'enteredSecondRoom.identityDrift' }, { add: ['observationPressure', 1], id: 'enteredSecondRoom.observationPressure' }] }],
     },
     {
-      id: 'watchThreshold', label: 'Watch from the threshold', intents: ['look', 'watch'], target: 'farDoor',
+      id: 'watchThreshold', label: 'Watch from the threshold', intents: ['look'], target: 'farDoor',
       phrases: ['watch from the threshold', 'stay at the threshold', 'look from the doorway', 'observe from outside', 'do not enter'],
       when: { all: [{ flag: 'roomOpen' }, { not: { flag: 'enteredSecondRoom' } }, { not: { flag: 'watchedFromThreshold' } }] },
       responses: [{ id: 'room.threshold', lines: [{ by: 'narrator', text: 'You stay in the corridor. From here, you can see the bed and the figure on it.' }], effects: [{ set: 'watchedFromThreshold' }, { add: ['playerAwareness', 1], id: 'watchedFromThreshold' }] }],
@@ -251,7 +251,7 @@ export const corridorVisit: SceneDef = {
       responses: [{ id: 'sleeper.creator', lines: [{ by: 'voice', text: 'You did. You made me so you wouldn’t have to remember.' }, { by: 'n', text: 'He isn’t the original. And neither of us can prove what that word means.' }] }],
     },
     {
-      id: 'inspectSleeperHand', label: 'Inspect the closed hand', intents: ['look', 'inspect'], target: 'sleeperHand',
+      id: 'inspectSleeperHand', label: 'Inspect the closed hand', intents: ['look'], target: 'sleeperHand',
       phrases: ['inspect the hand', 'look at the closed hand', 'what is he holding', 'look at his hand'],
       when: duplicateVisible,
       responses: [{ id: 'sleeper.handAction', lines: [{ by: 'galib', text: 'It isn’t holding anything.' }], effects: [{ clue: 'C25' }] }],
@@ -260,12 +260,12 @@ export const corridorVisit: SceneDef = {
       id: 'leave', label: 'Leave the second bedroom', intents: ['leave', 'go', 'open'], target: 'farDoor',
       phrases: ['leave the second bedroom', 'leave the room', 'leave', 'go back to the corridor', 'exit the bedroom'],
       responses: [
-        { id: 'leave.needC16', when: { not: { clue: 'C16' } }, lines: [{ by: 'narrator', text: 'The corridor holds you here. You have not listened at the nearest door.' }] },
-        { id: 'leave.needC17', when: { not: { clue: 'C17' } }, lines: [{ by: 'narrator', text: 'The envelope is still on the floor. Its warning has not been read.' }] },
-        { id: 'leave.needC21', when: { not: { clue: 'C21' } }, lines: [{ by: 'narrator', text: 'There is writing on the reverse of the envelope. You have not turned it over.' }] },
-        { id: 'leave.needN', when: { not: { flag: 'nIntroduced' } }, lines: [{ by: 'narrator', text: 'Someone is due to speak in this corridor. You have not heard his name.' }] },
-        { id: 'leave.needRoom', when: { not: { flag: 'roomOpen' } }, lines: [{ by: 'narrator', text: 'The far door is still closed. You cannot leave through a room you have not seen.' }] },
-        { id: 'leave.needC23', when: { not: { clue: 'C23' } }, lines: [{ by: 'narrator', text: 'The figure on the bed is visible. You have not looked closely enough to know what it wears.' }] },
+        { id: 'leave.needC16', when: { all: [{ not: { clue: 'C16' } }, { not: { flag: 'leaveHintC16' } }] }, lines: [{ by: 'narrator', text: 'The corridor holds you here. You have not listened at the nearest door.' }] },
+        { id: 'leave.needC17', when: { all: [{ not: { clue: 'C17' } }, { not: { flag: 'leaveHintC17' } }] }, lines: [{ by: 'narrator', text: 'The envelope is still on the floor. Its warning has not been read.' }] },
+        { id: 'leave.needC21', when: { all: [{ not: { clue: 'C21' } }, { not: { flag: 'leaveHintC21' } }] }, lines: [{ by: 'narrator', text: 'There is writing on the reverse of the envelope. You have not turned it over.' }] },
+        { id: 'leave.needN', when: { all: [{ not: { flag: 'nIntroduced' } }, { not: { flag: 'leaveHintN' } }] }, lines: [{ by: 'narrator', text: 'Someone is due to speak in this corridor. You have not heard his name.' }] },
+        { id: 'leave.needRoom', when: { all: [{ not: { flag: 'roomOpen' } }, { not: { flag: 'leaveHintRoom' } }] }, lines: [{ by: 'narrator', text: 'The far door is still closed. You cannot leave through a room you have not seen.' }] },
+        { id: 'leave.needC23', when: { all: [{ not: { clue: 'C23' } }, { not: { flag: 'leaveHintC23' } }] }, lines: [{ by: 'narrator', text: 'The figure on the bed is visible. You have not looked closely enough to know what it wears.' }] },
         {
           id: 'leave.complete',
           when: { all: [{ clue: 'C16' }, { clue: 'C17' }, { clue: 'C21' }, { clue: 'C23' }, { flag: 'nIntroduced' }, { flag: 'roomOpen' }] },
