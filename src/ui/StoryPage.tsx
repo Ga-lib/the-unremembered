@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MEMORY_LIMIT, offeredActions, visibleObjects, type TurnInput } from '../engine/engine';
+import { MEMORY_LIMIT, offeredActions, offeredObjects, type TurnInput } from '../engine/engine';
 import type { GameState, SceneDef } from '../engine/types';
 import { story } from '../story';
 import { playerLog } from '../story/playerLog';
@@ -28,7 +28,7 @@ export function StoryPage({ scene, state, page, onAct, onRemember }: Props) {
         {state.turnsInScene === 0 && <h1 className="chapter"><span>Chapter {scene.chapter}</span> {scene.title}</h1>}
         <div aria-live="polite" key={`${state.sceneId}/${state.turnsInScene}`}>
           <Lines lines={page.lines} memory={state.memorySeed} log={playerLog(story, state)} />
-          {page.newClues.length > 0 && <p className="noted">Noted in your journal: {page.newClues.map((id) => story.clues[id].title.toLowerCase()).join(', ')}.</p>}
+          {page.newClues.length > 0 && <p className="noted">Noted in your journal: {page.newClues.map((id) => story.clues[id].title).join('; ')}.</p>}
         </div>
         <div role="status">
           {page.notUnderstood !== null && (
@@ -54,7 +54,7 @@ export function StoryPage({ scene, state, page, onAct, onRemember }: Props) {
           </form>
           <section aria-label="Things you can look at">
             <ul className="choices">
-              {visibleObjects(story, state).map((o) => (
+              {offeredObjects(story, state).map((o) => (
                 <li key={o.id}><button type="button" className={state.looks[`${scene.id}/${o.id}`] ? 'seen' : ''} onClick={() => onAct({ kind: 'object', id: o.id })}>{o.name}</button></li>
               ))}
             </ul>

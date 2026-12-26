@@ -1,174 +1,344 @@
-import type { ActionDef } from '../engine/types';
+import type { ActionDef, Condition, Effect } from '../engine/types';
+import { drawingBack, foundDrawing } from './chapter5.objects';
+
+const deciding: Condition = { flag: 'deciding' };
+/** Offered while the talking is still going on. Everything can still be typed once the file has to be decided. */
+const talking: Condition = { not: deciding };
+const once = (flag: string, ...needs: Condition[]): Condition => ({ all: [...needs, { not: { flag } }] });
+/** One of the six things that can be done with the fourth file. The ending supplies the words. */
+const final = (id: string, label: string, intents: ActionDef['intents'], flag: string, changes: Extract<Effect, { add: unknown }>['add'][], phrases: string[]): ActionDef => ({
+  id, label, intents, target: 'file', phrases, when: deciding,
+  responses: [{ id: `final.${flag}`, lines: [], effects: [{ set: flag }, ...changes.map((add) => ({ add, id: `${flag}.${add[0]}` }))] }],
+});
 
 export const chapter5Actions: ActionDef[] = [
   {
-    id: 'askWhy', label: 'Ask why he made it', intents: ['ask'], target: 'author',
-    phrases: ['why did you make this', 'why did you make the rehearsal', 'why did you write this account', 'what were you trying to remember', 'what were you trying to find out', 'why did you arrange these events'],
-    when: { all: [{ flag: 'authorSpoke' }, { not: { flag: 'whyAsked' } }] },
-    responses: [{ id: 'author.why', lines: [
-      { by: 'galib', text: 'Why?' },
-      { by: 'author', text: 'I wanted to know what I remembered. I also wanted to know what I had invented.' },
-    ], effects: [{ set: 'whyAsked' }] }],
+    id: 'turnDrawing',
+    label: 'Turn the drawing over',
+    intents: ['turn', 'read'],
+    target: 'drawing',
+    phrases: ['turn it over', 'turn the drawing over', 'turn the paper over', 'read the back', 'read the writing on the back', 'back of the drawing', 'other side of the drawing', 'unfold it'],
+    when: { all: [{ looks: ['drawing', 1] }, { not: { clue: 'C35' } }] },
+    suggest: true,
+    responses: [
+      {
+        id: 'drawing.back',
+        lines: drawingBack,
+        effects: foundDrawing,
+      },
+    ],
   },
   {
-    id: 'askGalib', label: 'Ask whether he is Galib', intents: ['ask'], target: 'author',
-    phrases: ['are you galib', 'are you the person who lived this', 'are you the one in the account', 'did you write this as galib', 'is this your own story', 'who are you in this account'],
-    when: { all: [{ flag: 'authorSpoke' }, { not: { flag: 'galibAsked' } }] }, suggest: false,
-    responses: [{ id: 'author.galib', lines: [
-      { by: 'galib', text: 'Are you Galib?' },
-      { by: 'author', text: 'I am the one who wrote this account.' },
-    ], effects: [{ set: 'galibAsked' }] }],
+    id: 'askWhy',
+    label: 'Ask why he made this',
+    intents: ['ask'],
+    target: 'author',
+    phrases: ['why', 'why did you make this', 'why did you make the rehearsal', 'why did you write this', 'why did you do this', 'what is this for', 'what is the rehearsal', 'what were you trying to remember', 'did you find an answer', 'did you find one'],
+    when: once('whyAsked', { flag: 'authorSpoke' }),
+    suggest: talking,
+    responses: [
+      {
+        id: 'author.why',
+        lines: [
+          { by: 'galib', text: 'Why would you do this?' },
+          { by: 'author', text: 'I wanted to know what I remembered. I also wanted to know what I had invented.' },
+          { by: 'narrator', text: 'He says it like someone reading back a shopping list.' },
+          { by: 'author', text: 'So I put it in order, and went through it. The room, the phone, the door. A rehearsal.' },
+          { by: 'galib', text: 'Did you find an answer?' },
+          { by: 'author', text: 'Not the one I wanted.' },
+        ],
+        effects: [{ set: 'whyAsked' }],
+      },
+    ],
   },
   {
-    id: 'askRumi', label: 'Ask whether Rumi remembers', intents: ['ask'], target: 'author',
-    phrases: ['does rumi remember', 'does rumi remember what happened', 'what does rumi remember now', 'has rumi told you what she remembers', 'do you know what rumi remembers', 'can rumi confirm the drawing'],
-    when: { all: [{ clue: 'C35' }, { flag: 'authorSpoke' }, { not: { flag: 'rumiAsked' } }] },
-    responses: [{ id: 'author.rumi', lines: [
-      { by: 'galib', text: 'Does Rumi remember?' },
-      { by: 'author', text: "I don't have her present account. I have the drawing." },
-    ], effects: [{ set: 'rumiAsked' }] }],
+    id: 'askGalib',
+    label: 'Ask whether he is you',
+    intents: ['ask'],
+    target: 'author',
+    phrases: ['are you galib', 'are you me', 'am i you', 'is that me', 'is he me', 'are we the same person', 'who am i', 'what is your name'],
+    when: once('galibAsked', { flag: 'authorSpoke' }),
+    suggest: { all: [talking, { flag: 'whyAsked' }] },
+    responses: [
+      {
+        id: 'author.galib',
+        lines: [
+          { by: 'galib', text: 'Are you me?' },
+          { by: 'author', text: 'I am the one who wrote this account.' },
+          { by: 'narrator', text: 'You wait for the rest of the sentence. He has gone back to his page.' },
+        ],
+        effects: [{ set: 'galibAsked' }],
+      },
+    ],
   },
   {
-    id: 'askPromise', label: 'Ask whether the promise was real', intents: ['ask'], target: 'author',
-    phrases: ['was the promise real', 'did you make that promise', 'what was the promise', 'did you promise after the first sound', 'can you prove the promise wording', 'was it really after the first sound'],
-    when: { all: [{ flag: 'authorSpoke' }, { not: { clue: 'C36' } }] },
-    responses: [{ id: 'author.promise', lines: [
-      { by: 'galib', text: 'Was the promise real?' },
-      { by: 'author', text: "I remember the promise as ‘after the first sound.’ I cannot prove that wording." },
-    ], effects: [{ clue: 'C36' }] }],
-  },
-  {
-    id: 'askChildSource', label: 'Ask the Author for the drawing', intents: ['ask'], target: 'author',
-    phrases: ['show me the childs drawing', 'where is the drawing from', 'give me the drawing', 'let me see the other side', 'show me what the child wrote', 'can i see the folded paper'],
+    id: 'askChildSource',
+    label: 'Ask where the child’s words came from',
+    intents: ['ask'],
+    target: 'author',
+    phrases: ['where did the childs words come from', 'where did her words come from', 'where did you get what she says', 'what is the source for the child', 'how do you know what she said', 'did she really say that', 'where is the drawing', 'show me the drawing'],
     when: { all: [{ clue: 'C32' }, { flag: 'authorSpoke' }, { not: { clue: 'C35' } }] },
-    responses: [{ id: 'author.source', lines: [
-      { by: 'narrator', text: 'The Author opens the top drawer without turning round. He slides the folded drawing across to you.' },
-      { by: 'narrator', text: 'The front shows a closed bedroom door in pencil.' },
-      { by: 'wall', text: 'I waited until Ma came.' },
-    ], effects: [{ set: 'drawingFound' }, { clue: 'C35' }] }],
+    suggest: { all: [talking, { not: { flag: 'drawingFound' } }] },
+    responses: [
+      {
+        id: 'author.source',
+        lines: [
+          { by: 'galib', text: 'The child behind the door. Where did you get what she says?' },
+          { by: 'narrator', text: 'He pulls open the top drawer without looking down, and puts a folded paper where the light can reach it. On one side is a pencil drawing of a door, shut. He turns it over for you.' },
+          { by: 'wall', text: 'I waited until Ma came.' },
+          { by: 'author', text: 'That one is hers. The rest I had to remember.' },
+        ],
+        effects: [{ set: 'drawingFound' }, ...foundDrawing],
+      },
+    ],
   },
   {
-    id: 'showDrawing', label: 'Show the drawing to the Author', intents: ['show'], target: 'author',
-    phrases: ['show the drawing to the author', 'let the author see the drawing', 'hold up the childs drawing', 'give the drawing to the author', 'show him what rumi wrote', 'ask him to look at the drawing'],
-    when: { all: [{ clue: 'C35' }, { flag: 'authorSpoke' }, { not: { flag: 'authorSawDrawing' } }] },
-    responses: [{ id: 'author.drawing', lines: [
-      { by: 'narrator', text: 'You slide the drawing across the desk. The Author looks at both sides without touching it.' },
-      { by: 'author', text: 'I have seen it.' },
-    ], effects: [{ set: 'authorSawDrawing' }] }],
+    id: 'askRumi',
+    label: 'Ask whether Rumi remembers',
+    intents: ['ask'],
+    target: 'author',
+    phrases: ['does rumi remember', 'does she remember', 'what does rumi remember', 'have you asked her', 'did you ask rumi', 'where is rumi now', 'does your sister remember', 'has she forgiven you'],
+    when: once('rumiAsked', { flag: 'rumiNamed' }),
+    suggest: talking,
+    responses: [
+      {
+        id: 'author.rumi',
+        lines: [
+          { by: 'galib', text: 'Does she remember it?' },
+          { by: 'author', text: 'I don’t have her present account. I have the drawing.' },
+          { by: 'galib', text: 'You could ask her.' },
+          { by: 'narrator', text: 'The pencil stops for a moment. Then it goes on.' },
+        ],
+        effects: [{ set: 'rumiAsked' }],
+      },
+    ],
   },
   {
-    id: 'admitCalendar', label: 'Ask the Author to correct the calendar', intents: ['compare', 'ask'], target: 'calendar',
-    phrases: ['compare the calendar with the photograph', 'ask the author about the wrong weekday', 'tell the author the calendar is wrong', 'correct the copied calendar date', 'show the author the date conflict', 'ask him to admit the calendar error'],
-    when: { all: [{ flag: 'authorSpoke' }, { not: { flag: 'calendarAdmitted' } }] },
-    responses: [{ id: 'calendar.admitted', lines: [
-      { by: 'narrator', text: 'The Author takes the pencil. He writes beside the copied date.' },
-      { by: 'wall', text: '17 OCT 2012 — WEDNESDAY. COPIED INCORRECTLY.' },
-    ], effects: [{ set: 'calendarAdmitted' }] }],
+    id: 'askPromise',
+    label: 'Ask what was promised',
+    intents: ['ask'],
+    target: 'author',
+    phrases: ['what was promised', 'what did i promise', 'what did you promise', 'was the promise real', 'ask about the promise', 'first sound or second sound', 'after the second sound', 'after the first sound', 'which sound was it'],
+    when: { all: [{ flag: 'authorSpoke' }, { not: { clue: 'C36' } }] },
+    suggest: { all: [talking, { flag: 'rumiAsked' }] },
+    responses: [
+      {
+        id: 'author.promise',
+        lines: [
+          { by: 'galib', text: 'She said I promised to come after the second sound.' },
+          { by: 'author', text: 'I remember the promise as ‘after the first sound.’ I cannot prove that wording.' },
+          { by: 'narrator', text: 'One of you has it wrong, and only one of you was seven.' },
+        ],
+        effects: [{ clue: 'C36' }],
+      },
+    ],
   },
   {
-    id: 'readPage', label: 'Read the evidence page aloud', intents: ['read'], target: 'page',
-    phrases: ['read the evidence page aloud', 'read both columns to the author', 'read the two column page', 'say what the evidence page says', 'read the known and unknown parts', 'read the page and leave it open'],
-    when: { all: [{ flag: 'authorSpoke' }, { not: { flag: 'leftOpen' } }] },
-    responses: [{ id: 'page.aloud', lines: [
-      { by: 'galib', text: "The door stayed closed. That's what we know." },
-      { by: 'author', text: 'Yes.' },
-      { by: 'galib', text: 'And the rest?' },
-      { by: 'author', text: 'We leave it open.' },
-    ], effects: [{ clue: 'C40' }, { set: 'leftOpen' }] }],
+    id: 'showDrawing',
+    label: 'Show the Author the drawing',
+    intents: ['show'],
+    target: 'author',
+    phrases: ['show him the drawing', 'show the author the drawing', 'show the drawing to the author', 'give him the drawing', 'give the author the drawing', 'hold up the drawing', 'ask him about the drawing'],
+    when: once('authorSawDrawing', { flag: 'rumiNamed' }),
+    suggest: talking,
+    responses: [
+      {
+        id: 'author.drawing',
+        lines: [
+          { by: 'narrator', text: 'You hold the back of it in the light. He reads the one sentence for a long time. Then he takes the pencil and writes under it, small.' },
+          { by: 'wall', text: 'This is what she wrote. Nothing more.' },
+          { by: 'narrator', text: 'He seems to be saying it to the pencil.' },
+        ],
+        effects: [{ set: 'authorSawDrawing' }],
+      },
+    ],
   },
   {
-    id: 'askForgotten', label: 'Ask N what he has forgotten', intents: ['ask'], target: 'n',
-    phrases: ['what have you forgotten', 'what do you remember about getting up', 'did you reach the door', 'do you remember going to the door', 'ask n what happened next', 'what happened after you got up'],
-    when: { all: [{ flag: 'nHere' }, { not: { flag: 'forgottenAsked' } }] },
-    responses: [{ id: 'n.forgotten', lines: [
-      { by: 'galib', text: 'What have you forgotten?' },
-      { by: 'n', text: "I remember getting up. I don't remember whether I reached the door." },
-    ], effects: [{ set: 'forgottenAsked' }] }],
+    id: 'admitCalendar',
+    label: 'Compare the calendar with the photograph',
+    intents: ['compare'],
+    target: 'calendar',
+    phrases: ['compare the calendar with the photograph', 'compare the calendar and the photograph', 'compare the photograph with the calendar', 'compare the dates', 'the calendar is wrong', 'it was a wednesday', 'tell him the calendar is wrong', 'ask about the calendar', 'correct the calendar', 'why is the calendar wrong'],
+    when: once('calendarAdmitted', { looks: ['calendar', 1] }, { flag: 'authorSpoke' }),
+    suggest: talking,
+    responses: [
+      {
+        id: 'calendar.admitted',
+        lines: [
+          { by: 'galib', text: 'Your calendar says Thursday. It was a Wednesday.' },
+          { by: 'narrator', text: 'He looks up at it. You see him count.' },
+          { by: 'author', text: 'I copied it at night.' },
+          { by: 'narrator', text: 'He reaches across, draws a line through the Thursday, and writes underneath.' },
+          { by: 'wall', text: '17 OCT 2012 — WEDNESDAY. COPIED INCORRECTLY.' },
+        ],
+        effects: [{ set: 'calendarAdmitted' }, { resolve: 'Q08' }],
+      },
+    ],
   },
   {
-    id: 'showPhotograph', label: 'Show N the photograph', intents: ['show'], target: 'n',
-    phrases: ['show n the photograph', 'show him the bedroom photo', 'hold the photograph up to n', 'let n see the picture', 'point out the missing cuff button', 'show n the old photograph'],
-    when: { all: [{ flag: 'nHere' }, { not: { flag: 'nSawPhotograph' } }] },
-    responses: [{ id: 'n.photograph', lines: [
-      { by: 'narrator', text: 'You show N the photograph. His eyes stop at the left cuff.' },
-      { by: 'n', text: 'I got up.' },
-      { by: 'n', text: 'No. I was going to.' },
-    ], effects: [{ set: 'nSawPhotograph' }] }],
+    id: 'readPage',
+    label: 'Read the page aloud',
+    intents: ['read'],
+    target: 'page',
+    phrases: ['read the page aloud', 'read it aloud', 'read the page to him', 'read both columns', 'read the columns aloud', 'read the first column', 'say what the page says', 'leave it open'],
+    when: once('leftOpen', { clue: 'C40' }, { flag: 'authorSpoke' }),
+    suggest: talking,
+    responses: [
+      {
+        id: 'page.aloud',
+        lines: [
+          { by: 'galib', text: 'The door stayed closed. That’s what we know.' },
+          { by: 'author', text: 'Yes.' },
+          { by: 'galib', text: 'And the rest?' },
+          { by: 'author', text: 'We leave it open.' },
+        ],
+        effects: [{ set: 'leftOpen' }],
+      },
+    ],
   },
   {
-    id: 'askTruth', label: 'Ask the Fourth whether it can choose the truth', intents: ['ask'], target: 'fourth',
-    phrases: ['can you choose the truth', 'can the record decide what happened', 'can you make the account true', 'do you choose what is true', 'can you decide the truth for me', 'ask the fourth what it can choose'],
-    when: { all: [{ flag: 'fileReady' }, { not: { flag: 'truthAsked' } }] },
-    responses: [{ id: 'fourth.truth', lines: [
-      { by: 'galib', text: 'Can you choose the truth?' },
-      { by: 'fourth', text: 'I can choose what the record keeps. I cannot choose what happened.' },
-    ], effects: [{ set: 'truthAsked' }] }],
+    id: 'askForgotten',
+    label: 'Ask N what he has forgotten',
+    intents: ['ask'],
+    target: 'n',
+    phrases: ['what have you forgotten', 'what do you remember', 'did you reach the door', 'did you get up', 'did you open the door', 'what is happening to you', 'what happened to you', 'are you all right'],
+    when: once('forgottenAsked', { flag: 'nHere' }),
+    suggest: talking,
+    responses: [
+      {
+        id: 'n.forgotten',
+        lines: [
+          { by: 'galib', text: 'What have you lost?' },
+          { by: 'n', text: 'I remember getting up. I don’t remember whether I reached the door.' },
+          { by: 'narrator', text: 'He told you once that he had opened it. You don’t remind him.' },
+        ],
+        effects: [{ set: 'forgottenAsked' }],
+      },
+    ],
   },
   {
-    id: 'askAngry', label: 'Ask the Child whether she was angry', intents: ['ask'], target: 'child',
-    phrases: ['were you angry', 'were you angry with me', 'did you feel angry while waiting', 'were you upset that i did not come', 'what did you want while you waited', 'ask the child how she felt'],
-    when: { all: [{ flag: 'deciding' }, { not: { flag: 'angryAsked' } }] },
-    responses: [{ id: 'child.angry', lines: [
-      { by: 'galib', text: 'Were you angry?' },
-      { by: 'child', text: 'I was waiting. I wanted you to come.' },
-    ], effects: [{ set: 'angryAsked' }] }],
+    id: 'showPhotograph',
+    label: 'Show N the photograph',
+    intents: ['show'],
+    target: 'n',
+    phrases: ['show n the photograph', 'show him the photograph', 'show the photograph to n', 'give n the photograph', 'let n see the picture', 'show n the picture', 'ask n about the photograph'],
+    when: once('nSawPhotograph', { flag: 'nHere' }),
+    suggest: { all: [talking, { flag: 'forgottenAsked' }] },
+    responses: [
+      {
+        id: 'n.photograph',
+        lines: [
+          { by: 'narrator', text: 'N holds it close, and then further away. He puts one finger on the cuff, where the button isn’t.' },
+          { by: 'n', text: 'I remember the shirt. Not the door.' },
+        ],
+        effects: [{ set: 'nSawPhotograph' }],
+      },
+    ],
   },
   {
-    id: 'investigate', label: 'Investigate the fourth file', intents: ['open', 'read', 'use'], target: 'file',
-    phrases: ['investigate the fourth file', 'open the fourth file', 'compare the file with the source list', 'check the fourth witness entry', 'examine the retained file', 'inspect the fourth record'],
-    when: { flag: 'deciding' },
-    responses: [{ id: 'final.investigated', lines: [], effects: [
-      { set: 'fourthFileInvestigated' },
-      { add: ['fourthPresence', 2], id: 'fourthFileInvestigated.fourthPresence' },
-      { add: ['playerAwareness', 1], id: 'fourthFileInvestigated.playerAwareness' },
-    ] }],
+    id: 'showDrawingToN',
+    label: 'Show N the drawing',
+    intents: ['show'],
+    target: 'n',
+    phrases: ['show n the drawing', 'show him rumis drawing', 'show the drawing to n', 'give n the drawing', 'let n see the drawing'],
+    when: once('nSawDrawing', { flag: 'nHere' }),
+    suggest: { all: [talking, { flag: 'nSawPhotograph' }] },
+    responses: [
+      {
+        id: 'n.drawing',
+        lines: [
+          { by: 'narrator', text: 'He looks at the pencil door for a while. He puts his hand flat over it, and it covers the whole thing.' },
+          { by: 'n', text: 'She drew it shut.' },
+        ],
+        effects: [{ set: 'nSawDrawing' }],
+      },
+    ],
   },
   {
-    id: 'hideFile', label: 'Hide the fourth file', intents: ['hide', 'close', 'use'], target: 'file',
-    phrases: ['hide the fourth file', 'put the file in the drawer', 'place the file inside the drawer', 'close the drawer over the file', 'keep the fourth file out of sight', 'put the witness file away'],
-    when: { flag: 'deciding' },
-    responses: [{ id: 'final.hidden', lines: [], effects: [
-      { set: 'fourthFileHidden' },
-      { add: ['memoryDebt', 2], id: 'fourthFileHidden.memoryDebt' },
-      { add: ['fourthPresence', -1], id: 'fourthFileHidden.fourthPresence' },
-    ] }],
+    id: 'askTruth',
+    label: 'Ask the voice whether it can choose the truth',
+    intents: ['ask'],
+    target: 'fourth',
+    phrases: ['can you choose the truth', 'can you choose what is true', 'can you change what happened', 'do you decide what is true', 'who decides', 'what does the record keep', 'what happens to the file'],
+    when: once('truthAsked', { flag: 'fileReady' }),
+    suggest: talking,
+    responses: [
+      {
+        id: 'fourth.truth',
+        lines: [
+          { by: 'galib', text: 'Can you choose what’s true?' },
+          { by: 'fourth', text: 'I can choose what the record keeps. I cannot choose what happened.' },
+        ],
+        effects: [{ set: 'truthAsked' }],
+      },
+    ],
   },
   {
-    id: 'destroyCopy', label: 'Destroy the duplicate file', intents: ['destroy'], target: 'file',
-    phrases: ['destroy the duplicate file', 'tear up the copied file', 'rip the fourth file apart', 'destroy the extra copy', 'tear up the duplicate record', 'shred the copy not the original'],
-    when: { flag: 'deciding' },
-    responses: [{ id: 'final.destroyed', lines: [], effects: [
-      { set: 'fourthCopyDestroyed' },
-      { add: ['memoryDebt', 1], id: 'fourthCopyDestroyed.memoryDebt' },
-      { add: ['identityDrift', 2], id: 'fourthCopyDestroyed.identityDrift' },
-    ] }],
+    id: 'askAngry',
+    label: 'Ask her whether she was angry',
+    intents: ['ask'],
+    target: 'child',
+    phrases: ['were you angry', 'were you angry with me', 'are you angry', 'was she angry', 'do you forgive me', 'i am sorry', 'im sorry', 'say sorry', 'why did you wait'],
+    when: once('angryAsked', deciding),
+    suggest: true,
+    responses: [
+      {
+        id: 'child.angry',
+        lines: [
+          { by: 'galib', text: 'Were you angry with me?' },
+          { by: 'child', text: 'I was waiting. I wanted you to come.' },
+          { by: 'narrator', text: 'You wait for her to say that it’s all right. She has already answered the question.' },
+        ],
+        effects: [{ set: 'angryAsked' }],
+      },
+    ],
   },
   {
-    id: 'showFileToN', label: 'Show the file to N', intents: ['show'], target: 'file',
-    phrases: ['show the fourth file to n', 'hand the file to n', 'give n the witness file', 'let n read the fourth file', 'pass the file over to n', 'show n the retained record'],
-    when: { flag: 'deciding' },
-    responses: [{ id: 'final.shown', lines: [], effects: [
-      { set: 'fourthFileShownToN' },
-      { add: ['nTrust', 2], id: 'fourthFileShownToN.nTrust' },
-    ] }],
+    id: 'wait',
+    label: 'Wait',
+    intents: ['wait', 'listen'],
+    phrases: ['wait', 'stand still', 'do nothing', 'say nothing', 'listen'],
+    suggest: false,
+    responses: [
+      {
+        id: 'wait.room',
+        lines: [
+          { by: 'narrator', text: 'The lamp hums. A pencil moves, and stops. Whatever happens next in this room, it isn’t going to be the time.' },
+        ],
+      },
+    ],
   },
   {
-    id: 'ignoreFile', label: 'Leave the fourth file alone', intents: ['leave', 'refuse'], target: 'file',
-    phrases: ['ignore the fourth file', 'leave the file untouched', 'do not open the witness file', 'leave the retained record alone', 'refuse to inspect the file', 'walk away from the fourth file'],
-    when: { flag: 'deciding' },
-    responses: [{ id: 'final.ignored', lines: [], effects: [
-      { set: 'fourthFileIgnored' },
-      { add: ['timelineIntegrity', 1], id: 'fourthFileIgnored.timelineIntegrity' },
-    ] }],
+    id: 'leaveRoom',
+    label: 'Go back',
+    intents: ['leave'],
+    phrases: ['go back', 'leave the room', 'leave', 'get out', 'find the door', 'go home', 'wake up'],
+    suggest: false,
+    responses: [
+      {
+        id: 'leave.room',
+        lines: [
+          { by: 'narrator', text: 'You look for the door you came in by. There is wall there, and it has been wall for some time.' },
+        ],
+      },
+    ],
   },
-  {
-    id: 'preserveFile', label: 'Preserve the file with its uncertainties', intents: ['preserve', 'keep', 'use'], target: 'file',
-    phrases: ['preserve the fourth file', 'keep the file with its uncertainties', 'place the file beside the evidence page', 'keep the unknown parts unknown', 'preserve the record without changing it', 'leave the file beside the two columns'],
-    when: { flag: 'deciding' },
-    responses: [{ id: 'final.preserved', lines: [], effects: [
-      { set: 'fourthFilePreserved' },
-      { add: ['timelineIntegrity', 2], id: 'fourthFilePreserved.timelineIntegrity' },
-      { add: ['authorAwareness', 1], id: 'fourthFilePreserved.authorAwareness' },
-    ] }],
-  },
+  final('investigate', 'Open the file and read all of it', ['open', 'read', 'use'], 'fourthFileInvestigated', [['fourthPresence', 2], ['playerAwareness', 1]], [
+    'open it', 'read it', 'open the file', 'open the fourth file', 'read the fourth file', 'read all of it', 'investigate the file', 'investigate it', 'compare the file with the source list',
+  ]),
+  final('hideFile', 'Hide it in the drawer', ['hide', 'close'], 'fourthFileHidden', [['memoryDebt', 2], ['fourthPresence', -1]], [
+    'hide it', 'hide the file', 'hide the file in the drawer', 'put it in the drawer', 'put the file in the drawer', 'put it away', 'put the file away', 'lock it away',
+  ]),
+  final('destroyCopy', 'Tear up the copy', ['destroy'], 'fourthCopyDestroyed', [['memoryDebt', 1], ['identityDrift', 2]], [
+    'tear it up', 'tear up the copy', 'tear the copy', 'destroy it', 'destroy the copy', 'destroy the file', 'rip it up', 'burn it',
+  ]),
+  final('showFileToN', 'Give the file to N', ['show'], 'fourthFileShownToN', [['nTrust', 2]], [
+    'give it to n', 'show it to n', 'give the file to n', 'give n the file', 'show the file to n', 'show n the file', 'hand the file to n', 'hand it to n', 'hand n the file', 'let n read it', 'let n read the file',
+  ]),
+  final('ignoreFile', 'Leave it where it is', ['leave', 'refuse'], 'fourthFileIgnored', [['timelineIntegrity', 1]], [
+    'leave it', 'leave it alone', 'leave it where it is', 'leave the file', 'leave the file alone', 'leave the file where it is', 'ignore it', 'ignore the file', 'dont touch it', 'dont touch the file', 'step back', 'step away from the desk',
+  ]),
+  final('preserveFile', 'Keep it, with the blanks left blank', ['take'], 'fourthFilePreserved', [['timelineIntegrity', 2], ['authorAwareness', 1]], [
+    'keep it', 'keep the file', 'keep it with the blanks left blank', 'preserve it', 'preserve the file', 'put it beside the page', 'put the file beside the page', 'put the file beside the drawing', 'put it with the others', 'leave the blanks blank',
+  ]),
 ];

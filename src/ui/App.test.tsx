@@ -57,8 +57,19 @@ describe('playing chapter 1', () => {
     expect(screen.getByText('You sat in the fourth chair.', { selector: 'li' })).toBeTruthy();
     for (const text of ['paper', 'mirror', 'step through the mirror']) await say(text);
     expect(await screen.findByText('End of chapter 4')).toBeTruthy();
+
+    await press('Go on to chapter 5');
+    for (const text of ['notebook', 'top drawer', 'drawing', 'turn it over', 'desk', 'desk', 'desk', 'fourth file', 'desk']) await say(text);
+    expect(screen.getByRole('button', { name: 'Look at: The child' })).toBeTruthy();
+    await say('leave the file alone');
+    expect(await screen.findByText('The Unfinished Page')).toBeTruthy();
+    expect(screen.getByText('You left the fourth file where it was.')).toBeTruthy();
+    expect(screen.getByText('You sat in the fourth chair.', { selector: 'li' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Go on/ })).toBeNull();
-  }, 20_000);
+    await press('Back to the title');
+    await press('Read again');
+    expect(await screen.findByText('The Unfinished Page')).toBeTruthy();
+  }, 30_000);
 
   it('continues where the player stopped, and asks before erasing', async () => {
     const first = render(<App />);

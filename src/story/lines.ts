@@ -1,4 +1,5 @@
 import type { GameState, HistoryEntry, Line, Response, Story } from '../engine/types';
+import { endingOf } from './endings';
 
 export function findResponse(story: Story, entry: HistoryEntry): Response | undefined {
   const scene = story.scenes[entry.sceneId];
@@ -20,7 +21,9 @@ export type View =
   | 'room' | 'door' | 'noDoor' | 'doorOpen' | 'photo' | 'photoBack' | 'calendar' | 'mirrorHeld' | 'mirrorBack' | 'mirrorHand'
   | 'corridor' | 'corridorOpen' | 'corridorTwo' | 'nearDoor' | 'underDoor' | 'envelope' | 'envelopeBack' | 'figure'
   | 'sleeperFar' | 'sleeperNear' | 'sleeperAjar' | 'fist' | 'openHand'
-  | 'records' | 'recordsAfter' | 'record' | 'fourthChair' | 'drawer' | 'drawerOpen' | 'log' | 'figureRoom' | 'workroom' | 'workroomLit';
+  | 'records' | 'recordsAfter' | 'record' | 'fourthChair' | 'drawer' | 'drawerOpen' | 'log' | 'figureRoom' | 'workroom' | 'workroomLit'
+  | 'desk' | 'deskN' | 'deskFinal' | 'notebook' | 'notebookRight' | 'topDrawer' | 'drawing' | 'drawingBack' | 'sourceList' | 'folder' | 'phoneHeld' | 'file' | 'page' | 'author' | 'figureDesk' | 'childDoor'
+  | 'endReconciled' | 'endOpen' | 'endDoor' | 'endSealed' | 'endRefusal' | 'endUnfinished';
 
 /** The last thing the player did in this scene. */
 export const lastResult = (state: GameState): string =>
@@ -73,6 +76,35 @@ function facingRecords(state: GameState): View {
   }
 }
 
+/** Chapter 5: the workroom, and then the picture that belongs to the ending. */
+function facingDesk(state: GameState): View {
+  const has = (flag: string) => state.flags.includes(flag);
+  if (state.chapterEnded) return endingOf(state)?.view ?? 'endUnfinished';
+  const desk = has('deciding') ? 'deskFinal' : has('nHere') ? 'deskN' : 'desk';
+  if (state.turnsInScene === 0) return desk;
+  const since = state.history.slice(state.history.findLastIndex((h) => h.kind !== 'event' && h.result !== null)).map((h) => h.result);
+  if (since.includes('event.decision')) return 'deskFinal';
+  if (since.includes('event.nEnters')) return 'figureDesk';
+  if (since.includes('event.authorSpeaks')) return 'author';
+
+  const last = lastResult(state);
+  switch (last.split('.')[0]) {
+    case 'notebook': return last === 'notebook.closed' ? desk : /sources|again/.test(last) ? 'notebook' : 'notebookRight';
+    case 'topDrawer': return 'topDrawer';
+    case 'drawing': return last === 'drawing.back' || last === 'drawing.changed' ? 'drawingBack' : 'drawing';
+    case 'lowerDrawer': return last === 'lowerDrawer.folder' ? 'folder' : 'sourceList';
+    case 'phone': return 'phoneHeld';
+    case 'photograph': return last === 'photograph.first' ? 'photo' : 'photoBack';
+    case 'calendar': return 'calendar';
+    case 'file': return 'file';
+    case 'page': return 'page';
+    case 'author': return has('deciding') ? desk : 'author';
+    case 'n': return 'figureDesk';
+    case 'child': return 'childDoor';
+    default: return desk;
+  }
+}
+
 /** Which drawing is on the page. It follows whatever the player did last. */
 export function facing(state: GameState): View {
   const last = lastResult(state);
@@ -82,6 +114,7 @@ export function facing(state: GameState): View {
   }
   if (state.chapter === 3) return facingCorridor(state);
   if (state.chapter === 4) return facingRecords(state);
+  if (state.chapter === 5) return facingDesk(state);
   if (last.startsWith('door.')) return state.flags.includes('doorOpen') || state.chapterEnded ? 'doorOpen' : 'door';
   if (last.startsWith('photoBack.')) return 'photoBack';
   if (last.startsWith('photo.')) return 'photo';

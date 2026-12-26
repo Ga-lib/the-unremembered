@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { GameState } from '../engine/types';
+import { endingOf } from '../story/endings';
 
 type Saved = { status: 'loading' | 'empty' | 'damaged' } | { status: 'ok'; state: GameState };
 interface Props { saved: Saved; onBegin: () => void; onContinue: () => void; onSettings: () => void }
@@ -22,7 +23,7 @@ export function Title({ saved, onBegin, onContinue, onSettings }: Props) {
         </div>
       ) : (
         <div className="stack">
-          {saved.status === 'ok' && <button type="button" className="main" onClick={onContinue}>Continue</button>}
+          {saved.status === 'ok' && <button type="button" className="main" onClick={onContinue}>{endingOf(saved.state) ? 'Read again' : 'Continue'}</button>}
           <button type="button" className={saved.status === 'ok' ? '' : 'main'} disabled={saved.status === 'loading'} onClick={() => (hasSave ? setConfirming(true) : onBegin())}>New game</button>
           <button type="button" onClick={onSettings}>Settings</button>
         </div>

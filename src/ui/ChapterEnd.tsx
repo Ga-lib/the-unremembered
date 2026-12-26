@@ -1,8 +1,24 @@
 import type { ReactNode } from 'react';
 import type { GameState, Line } from '../engine/types';
 import { story } from '../story';
+import { endingOf } from '../story/endings';
 import { playerLog } from '../story/playerLog';
 import { Lines } from './Lines';
+
+const CHOSEN: Record<string, string> = {
+  fourthFilePreserved: 'You kept the fourth file, with everything nobody knows left blank.',
+  fourthFileInvestigated: 'You opened the fourth file to find out who had been keeping it.',
+  fourthFileShownToN: 'You gave the fourth file to N to read.',
+  fourthFileHidden: 'You hid the fourth file in the drawer.',
+  fourthCopyDestroyed: 'You tore up the copy of the fourth file.',
+  fourthFileIgnored: 'You left the fourth file where it was.',
+};
+
+/** The night from its first minute, one line for each thing that was up to the player. */
+function wholeStory(state: GameState): ReactNode[] {
+  const chosen = Object.keys(CHOSEN).find((flag) => state.flags.includes(flag));
+  return [...[1, 2, 3, 4].flatMap((chapter) => recap({ ...state, chapter })), ...(chosen ? [CHOSEN[chosen]] : [])];
+}
 
 function recap(state: GameState): ReactNode[] {
   const did = (flag: string) => state.flags.includes(flag);
@@ -40,6 +56,26 @@ interface Props { state: GameState; lines: Line[]; onNext?: () => void; onJourna
 export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) {
   const clues = story.chapters[state.chapter - 1].clues;
   const found = state.discoveredClues.filter((c) => clues.includes(c.id)).length;
+  const ending = endingOf(state);
+  if (ending) {
+    const all = story.chapters.flatMap((chapter) => chapter.clues).length;
+    return (
+      <div className="telling">
+        <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} log={playerLog(story, state)} /></div>
+        {ending.hook && <p className="hook">{ending.hook}</p>}
+        <h1 className="chapter"><span>The end</span> {ending.title}</h1>
+        <ul className="recap">
+          {wholeStory(state).map((item, i) => <li key={i}>{item}</li>)}
+          <li>You noticed {state.discoveredClues.length} of the {all} things there were to notice.</li>
+        </ul>
+        <div className="stack">
+          <button type="button" className="main" onClick={onTitle}>Back to the title</button>
+          <button type="button" onClick={onJournal}>Read your journal</button>
+        </div>
+        <p className="small">There are other ways for this night to end.</p>
+      </div>
+    );
+  }
   return (
     <div className="telling">
       <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} log={playerLog(story, state)} /></div>
@@ -50,10 +86,9 @@ export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) 
       </ul>
       <div className="stack">
         {onNext && <button type="button" className="main" onClick={onNext}>Go on to chapter {state.chapter + 1}</button>}
-        <button type="button" className={onNext ? '' : 'main'} onClick={onJournal}>Read your journal</button>
+        <button type="button" onClick={onJournal}>Read your journal</button>
         <button type="button" onClick={onTitle}>Back to the title</button>
       </div>
-      {!onNext && <p className="small">This is as far as the story goes in this version.</p>}
     </div>
   );
 }

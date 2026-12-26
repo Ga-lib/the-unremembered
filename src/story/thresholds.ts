@@ -27,3 +27,11 @@ export const chapter4Thresholds: EventDef[] = [
   threshold('identityDrift', 6, 5, 'The difference is becoming difficult to hold.'),
   threshold('contradictionIndex', 6, 6, 'Two accounts can disagree without either becoming a memory.'),
 ];
+
+/** What the Author has written in the margin is said once he has spoken, and nothing is said over the decision. */
+export const chapter5Thresholds: EventDef[] = [
+  ...chapter4Thresholds,
+  threshold('authorAwareness', 1, 4, 'There is a new line at the foot of the notebook: “A remembered sentence is not a recording.”'),
+  threshold('observationPressure', 6, 5, 'Your attention leaves a mark.'),
+  threshold('contradictionIndex', 10, 6, 'You have found the limit of what these accounts can settle.'),
+].map((event) => ({ ...event, when: { all: [event.when, { flag: 'authorSpoke' }, { not: { flag: 'deciding' } }] } }));

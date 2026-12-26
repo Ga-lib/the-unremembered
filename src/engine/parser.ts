@@ -117,7 +117,7 @@ export const isOffered = (action: ActionDef, holds: Holds) => (typeof action.sug
 export function suggest(scene: SceneDef, state: GameState, holds: Holds): Suggestion[] {
   const looks = (id: string) => state.looks[`${scene.id}/${id}`] ?? 0;
   const objects = scene.objects
-    .filter((o) => holds(o.when))
+    .filter((o) => holds(o.when) && holds(o.suggest))
     .sort((a, b) => looks(a.id) - looks(b.id))
     .map((o): Suggestion => ({ kind: 'object', id: o.id, label: o.name }));
   const actions = scene.actions

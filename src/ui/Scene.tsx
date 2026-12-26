@@ -11,9 +11,9 @@ const DRAWINGS: Record<View, { file: string; label: string; chapters: number[] }
   door: { file: 'door', label: 'a closed door, and a dark corner', chapters: [1, 2] },
   noDoor: { file: 'no-door', label: 'a bare wall where the door was', chapters: [1] },
   doorOpen: { file: 'door-open', label: 'the door standing open on a dark corridor', chapters: [2] },
-  photo: { file: 'photo', label: 'a photograph of the bedroom, with the wardrobe shut and a man at the window, seen from behind', chapters: [2] },
-  photoBack: { file: 'sheet', label: 'the back of the photograph, with a date in pencil', chapters: [2] },
-  calendar: { file: 'sheet', label: 'a calendar page ruled by hand, with the 17th ringed', chapters: [2] },
+  photo: { file: 'photo', label: 'a photograph of the bedroom, with the wardrobe shut and a man at the window, seen from behind', chapters: [2, 5] },
+  photoBack: { file: 'sheet', label: 'the back of the photograph, with a date in pencil', chapters: [2, 5] },
+  calendar: { file: 'sheet', label: 'a calendar page ruled by hand, with the 17th ringed', chapters: [2, 5] },
   mirrorHeld: { file: 'mirror-held', label: 'the mirror, and in it a man in shadow holding up a photograph', chapters: [2] },
   mirrorBack: { file: 'mirror-held', label: 'the mirror, and in it a man in shadow showing the back of a photograph', chapters: [2] },
   mirrorHand: { file: 'mirror-hand', label: 'the mirror, and in it a man in shadow with one hand raised and empty', chapters: [2] },
@@ -40,6 +40,28 @@ const DRAWINGS: Record<View, { file: string; label: string; chapters: number[] }
   figureRoom: { file: 'n-room', label: 'N in his dark coat, with the table and the empty chair behind him', chapters: [4] },
   workroom: { file: 'workroom', label: 'the mirror, and in it a dark desk with papers and an open notebook', chapters: [4] },
   workroomLit: { file: 'workroom-lit', label: 'the mirror, and in it a desk with its lamp switched on', chapters: [4] },
+  desk: { file: 'desk', label: 'a dark room with one lit desk. Somebody sits at it with his back to you, among papers', chapters: [5] },
+  deskN: { file: 'desk-n', label: 'the lit desk with somebody seated at it, and N standing to the left', chapters: [5] },
+  deskFinal: { file: 'desk-final', label: 'the desk with its chair empty. The Author and N are standing, and a child is in a doorway on the right', chapters: [5] },
+  notebook: { file: 'notebook', label: 'an open notebook, written in a hand like yours', chapters: [5] },
+  notebookRight: { file: 'notebook', label: 'the right-hand page of the notebook, written in a hand like yours', chapters: [5] },
+  topDrawer: { file: 'drawer-open', label: 'the top drawer pulled open, with folded paper inside', chapters: [5] },
+  drawing: { file: 'childs-drawing', label: 'a child’s pencil drawing of a closed door', chapters: [5] },
+  drawingBack: { file: 'sheet', label: 'the back of the drawing, with one sentence in a child’s writing', chapters: [5] },
+  sourceList: { file: 'sheet', label: 'a list of five sources', chapters: [5] },
+  folder: { file: 'drawer-open', label: 'the lower drawer pulled open, with an empty folder inside', chapters: [5] },
+  phoneHeld: { file: 'phone', label: 'an old keypad phone showing 03:17', chapters: [5] },
+  file: { file: 'sheet', label: 'the fourth file', chapters: [5] },
+  page: { file: 'sheet', label: 'a page ruled into two columns', chapters: [5] },
+  author: { file: 'author', label: 'the back of an older man’s head and shoulders, with the lamp beyond him', chapters: [5] },
+  figureDesk: { file: 'n-desk', label: 'N in his dark coat, with the desk behind him', chapters: [5] },
+  childDoor: { file: 'child-door', label: 'a small girl in a doorway, with her hands empty', chapters: [5] },
+  endReconciled: { file: 'end-record', label: 'the drawing, the photograph, the calendar and the page laid out round the fourth file, with a pencil across it', chapters: [5] },
+  endOpen: { file: 'end-open', label: 'the fourth chair with your coat on its back', chapters: [5] },
+  endDoor: { file: 'end-door', label: 'N at the closed bedroom door with his palm on it, already fading', chapters: [5] },
+  endSealed: { file: 'drawer', label: 'a closed drawer', chapters: [5] },
+  endRefusal: { file: 'end-torn', label: 'a page torn into four on the floor. One piece shows a cuff with an empty buttonhole', chapters: [5] },
+  endUnfinished: { file: 'phone-dark', label: 'a phone lit up in the dark, showing 03:17', chapters: [5] },
 };
 type Box = [left: number, top: number, width: number, height: number];
 const ROOM: Record<string, Box> = {
@@ -52,6 +74,10 @@ const SLEEPER: Record<string, Box> = { sleeper: [680, 515, 330, 235], sleeperHan
 const RECORDS: Record<string, Box> = {
   table: [500, 575, 540, 125], record: [704, 602, 126, 72], chair: [1052, 462, 200, 340], drawer: [664, 706, 194, 70], log: [664, 706, 194, 70], mirror: [1008, 172, 144, 252],
 };
+const DESK: Record<string, Box> = {
+  calendar: [318, 230, 170, 204], photograph: [366, 586, 122, 72], page: [998, 596, 116, 76], topDrawer: [972, 750, 270, 90], lowerDrawer: [974, 850, 266, 98],
+};
+const SEATED: Record<string, Box> = { ...DESK, notebook: [772, 594, 202, 76], author: [506, 326, 290, 236], file: [1128, 612, 120, 78] };
 /** Where each thing sits in the 1536 × 1024 drawing. */
 const SPOTS: Record<number, Partial<Record<View, Record<string, Box>>>> = {
   1: { room: ROOM, door: { door: [578, 160, 386, 645] } },
@@ -65,9 +91,10 @@ const SPOTS: Record<number, Partial<Record<View, Record<string, Box>>>> = {
     sleeperFar: SLEEPER, sleeperNear: { ...SLEEPER, roomWardrobe: [95, 45, 360, 760] }, sleeperAjar: { ...SLEEPER, roomWardrobe: [95, 45, 360, 760] },
   },
   4: { records: { ...RECORDS, n: [216, 276, 200, 580] }, recordsAfter: { ...RECORDS, n: [222, 268, 166, 480] }, drawerOpen: { log: [486, 340, 564, 214] } },
+  5: { desk: SEATED, deskN: { ...SEATED, n: [70, 268, 210, 620] }, deskFinal: { ...DESK, drawing: [484, 590, 88, 68], n: [70, 268, 210, 620], chair: [524, 572, 212, 262], author: [770, 262, 180, 330], file: [1128, 612, 120, 78], child: [1318, 356, 166, 360] } },
 };
 /** Close-ups have no spots, so a narrow screen turns to the part that matters. */
-const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calendar: 740, mirrorHeld: 768, mirrorBack: 768, mirrorHand: 768, figure: 790, sleeperAjar: 420, fist: 640, openHand: 700, figureRoom: 790, record: 740, log: 610, recordsAfter: 742 };
+const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calendar: 740, mirrorHeld: 768, mirrorBack: 768, mirrorHand: 768, figure: 790, sleeperAjar: 420, fist: 640, openHand: 700, figureRoom: 790, record: 740, log: 610, recordsAfter: 742, desk: 768, deskN: 690, deskFinal: 1050, notebook: 500, notebookRight: 1040, drawing: 750, drawingBack: 740, sourceList: 650, file: 740, page: 740, author: 760, figureDesk: 790, childDoor: 770, phoneHeld: 768, endReconciled: 800, endOpen: 768, endDoor: 790, endSealed: 768, endRefusal: 600, endUnfinished: 768 };
 /** October 2012 as it was copied: every date one square too late. */
 const COPIED_MONTH = Array.from({ length: 31 }, (_, i) => ({ day: i + 1, column: (i + 1) % 7, row: Math.floor((i + 1) / 7) }));
 const DROPS = Array.from({ length: 26 }, (_, i) => ({ x: 1318 + ((i * 83) % 216), delay: -((i * 37) % 100) / 60, length: 34 + ((i * 29) % 48) }));
@@ -141,7 +168,8 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
         </svg>}
         {chapter === 3 && <CorridorMarks view={view} flags={flags} clue={clue} />}
         {chapter === 4 && <RecordMarks view={view} flags={flags} log={state ? playerLog(story, state) : []} noted={flags.includes('logFound')} />}
-        {chapter === 2 && (
+        {chapter === 5 && <DeskMarks view={view} flags={flags} clue={clue} />}
+        {(chapter === 2 || chapter === 5) && (
           <svg className="marks closeup" viewBox="0 0 1536 1024" aria-hidden="true">
             <defs>
               <filter id="lead" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="4" /></filter>
@@ -157,7 +185,8 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
               {COPIED_MONTH.map(({ day, column, row }) => <text key={day} x={60 + column * 130} y={122 + row * 84} fontSize="42" textAnchor="middle">{day}</text>)}
               <ellipse className="ringed" cx="450" cy="276" rx="48" ry="36" />
               <text x="60" y="572" fontSize="66">17 OCT — THURSDAY</text>
-              <text x="810" y="610" fontSize="30">copy</text>
+              {flags.includes('calendarAdmitted') && <><path className="ringed" d="M330 552 642 546" /><text className="fresh" x="60" y="628" fontSize="38">17 OCT 2012 — WEDNESDAY. COPIED INCORRECTLY.</text></>}
+              {!flags.includes('calendarAdmitted') && <text x="810" y="610" fontSize="30">copy</text>}
             </g>
             <g className={view === 'mirrorBack' ? 'shown' : ''}>
               <path className="pale page" d="M572 715 938 689 949 838 930 817 896 803 886 826 910 850 922 890 937 931 596 957Z" />
@@ -230,6 +259,57 @@ function RecordMarks({ view, flags, log, noted }: { view: View; flags: string[];
         <text x="50" y="60" fontSize="46">SESSION NOTES:</text>
         {log.map((entry, i) => <text key={entry} x="50" y={112 + i * Math.min(46, 500 / log.length)} fontSize={Math.min(38, 430 / log.length)}>{entry}</text>)}
       </g>
+    </svg>
+  );
+}
+
+const SOURCES = ['Photograph', 'Family calendar (copied by me)', 'Child’s drawing', 'One remembered conversation', 'My own account'];
+
+/** What is written in the workroom, and on the last page of each ending. */
+function DeskMarks({ view, flags, clue }: { view: View; flags: string[]; clue: (id: string) => boolean }) {
+  const on = (...views: View[]) => (views.includes(view) ? 'shown' : '');
+  const pencil = 'url(#scratch5)';
+  const page = 'translate(300 170) rotate(1.6)';
+  return (
+    <svg className="marks closeup" viewBox="0 0 1536 1024" aria-hidden="true">
+      <defs>
+        <filter id="scratch5" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="4" /></filter>
+      </defs>
+      <g className={on('desk', 'deskN', 'deskFinal')}>{flags.includes('fileReady') && <><path className="pale page" d="M1136 622 1206 620 1238 680 1158 684Z" /><path d="M1162 640 1204 639" /></>}</g>
+      <g className={on('notebook', 'notebookRight')} filter={pencil}>
+        <text x="196" y="236" fontSize="44" transform="rotate(-2 196 236)">SOURCES USED:</text>
+        {SOURCES.map((source, i) => <text key={source} x={190 - i * 2} y={308 + i * 60} fontSize="37" transform={`rotate(-2 190 ${308 + i * 60})`}>{source}</text>)}
+        <g transform="rotate(-2 180 680)">{['PHONE DISPLAY: 17 OCT 2012,', 'COPIED FROM THIS RECORD. IT IS NOT', 'AN INDEPENDENT TIMESTAMP.'].map((line, i) => <text key={line} x="174" y={680 + i * 50} fontSize="33">{line}</text>)}</g>
+        {clue('C33') && ['I can record that the door stayed', 'shut. I cannot record what he', 'believed he heard.'].map((line, i) => <text key={line} x="806" y={230 + i * 50} fontSize="37" transform={`rotate(2 806 ${230 + i * 50})`}>{line}</text>)}
+        {clue('C34') && ['Chapter 03: the child speaks', 'before N names himself.'].map((line, i) => <text key={line} x="806" y={446 + i * 50} fontSize="37" transform={`rotate(2 806 ${446 + i * 50})`}>{line}</text>)}
+        {clue('C39') && ['I wanted to be forgiven before', 'I knew what I was asking', 'forgiveness for.'].map((line, i) => <text key={line} x="806" y={614 + i * 50} fontSize="37" transform={`rotate(2 806 ${614 + i * 50})`}>{line}</text>)}
+      </g>
+      <g className={on('drawingBack')} filter={pencil} transform="rotate(-2 760 480)">
+        <text x="760" y="470" fontSize="66" textAnchor="middle">I waited until Ma came.</text>
+        {flags.includes('authorSawDrawing') && <text x="760" y="620" fontSize="40" textAnchor="middle">This is what she wrote. Nothing more.</text>}
+      </g>
+      <g className={on('sourceList')} filter={pencil} transform={page}>
+        {SOURCES.map((source, i) => <text key={source} x="70" y={90 + i * 76} fontSize="50">{`${i + 1}. ${source}`}</text>)}
+        <text x="70" y="510" fontSize="38">PHONE DISPLAY: 17 OCT 2012 — copied</text>
+      </g>
+      <g className={on('folder')} filter={pencil}><text x="768" y="478" fontSize="42" textAnchor="middle" transform="rotate(-.6 768 470)">RETAINED RECORD</text></g>
+      <g className={on('file')} filter={pencil} transform={page}>
+        <text x="90" y="170" fontSize="72">ENTRY 04 — WITNESS</text><text x="90" y="280" fontSize="64">STATUS: UNASSIGNED</text>
+        {clue('C38') && <><text x="90" y="430" fontSize="34">The witness records what remains.</text><text x="90" y="480" fontSize="34">The witness does not determine what happened.</text></>}
+      </g>
+      <g className={on('page')} filter={pencil} transform={page}>
+        <path d="M455 10V600M10 100H900" />
+        <text x="50" y="66" fontSize="54">OBSERVED</text><text x="500" y="66" fontSize="54">NOT KNOWN</text>
+        <text x="50" y="190" fontSize="44">The door</text><text x="50" y="246" fontSize="44">remained closed.</text>
+        <text x="500" y="190" fontSize="44">What he thought</text><text x="500" y="246" fontSize="44">while it was closed.</text>
+        {flags.includes('leftOpen') && <><text x="500" y="440" fontSize="36">UNKNOWN IS NOT</text><text x="500" y="486" fontSize="36">THE SAME AS FALSE.</text></>}
+      </g>
+      <g className={on('phoneHeld', 'endUnfinished')} filter={pencil}><text x="768" y="330" fontSize="112" textAnchor="middle">03:17</text><text x="768" y="420" fontSize="50" textAnchor="middle">17 OCT 2012</text></g>
+      <g className={on('endReconciled')} filter={pencil} transform="rotate(1 840 500)">
+        {['1. GALIB', '2. N', '3. THE CHILD', '4. unknown'].map((entry, i) => <text key={entry} x="600" y={240 + i * 90} fontSize="62">{entry}</text>)}
+        <text x="640" y="600" fontSize="38">I heard about it late.</text><text x="640" y="652" fontSize="38">I am listening now.</text>
+      </g>
+      <g className={on('endSealed')} filter={pencil}><text className="chalk" x="768" y="642" fontSize="44" textAnchor="middle">YOU HAVE NOT REMOVED IT.</text></g>
     </svg>
   );
 }

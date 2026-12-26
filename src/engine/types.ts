@@ -52,6 +52,8 @@ export interface ObjectDef {
   name: string;
   aliases: string[];
   when?: Condition;
+  /** When to list it as a choice. While it is there it can always be typed, or picked in the drawing. */
+  suggest?: Condition;
   /** The first response whose condition holds is used, so order them most specific first. */
   look: Response[];
 }
