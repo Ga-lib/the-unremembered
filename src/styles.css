@@ -81,7 +81,7 @@ textarea:focus-visible { outline-offset: 0; }
 
 .title { margin-block: auto; max-width: 27rem; overflow-y: auto; padding-block: .5rem; }
 .title > * + * { margin-top: 1rem; }
-.title h1 { font: 400 clamp(3rem, 19cqw, 6rem)/.9 var(--hand); }
+.title h1 { font: 400 clamp(3rem, 19cqw, 5rem)/.9 var(--hand); }
 .paper { container-type: inline-size; }
 .title h1 span { display: block; }
 .title h1 span:first-child { font-size: .55em; }
