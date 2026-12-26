@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { holds } from '../engine/engine';
 import type { GameState, SceneDef } from '../engine/types';
 import { lastResult, type View } from '../story/lines';
 
@@ -14,12 +15,28 @@ const DRAWINGS: Record<View, { file: string; label: string; chapters: number[] }
   mirrorHeld: { file: 'mirror-held', label: 'the mirror, and in it a man in shadow holding up a photograph', chapters: [2] },
   mirrorBack: { file: 'mirror-held', label: 'the mirror, and in it a man in shadow showing the back of a photograph', chapters: [2] },
   mirrorHand: { file: 'mirror-hand', label: 'the mirror, and in it a man in shadow with one hand raised and empty', chapters: [2] },
+  corridor: { file: 'corridor', label: 'a narrow corridor with three doors, and a child under a weak light whose shadow reaches towards you', chapters: [3] },
+  corridorOpen: { file: 'corridor-three', label: 'the corridor with three doors. The far one is open, and the child is gone', chapters: [3] },
+  corridorTwo: { file: 'corridor-two', label: 'the corridor, with a door on the left, an open door at the end, and a bare wall on the right', chapters: [3] },
+  nearDoor: { file: 'corridor-door', label: 'the nearest door, with a pencil outline where its handle should be', chapters: [3] },
+  underDoor: { file: 'corridor-hand', label: 'the nearest door, with a child’s fingers coming out beneath it', chapters: [3] },
+  envelope: { file: 'envelope', label: 'an envelope with one sentence across the front', chapters: [3] },
+  envelopeBack: { file: 'envelope-back', label: 'the back of the envelope, with a sentence in a child’s writing', chapters: [3] },
+  figure: { file: 'n', label: 'a tall man in a dark coat, his face in shadow', chapters: [3] },
+  sleeperFar: { file: 'room-door', label: 'your bedroom, seen from its doorway, with a man asleep on the bed, facing away', chapters: [3] },
+  sleeperNear: { file: 'room-shut', label: 'your bedroom, with a man asleep on the bed and the wardrobe shut', chapters: [3] },
+  sleeperAjar: { file: 'room-inside', label: 'your bedroom, with a man asleep on the bed and the wardrobe ajar', chapters: [3] },
+  fist: { file: 'fist', label: 'a closed hand, and a cuff with an empty buttonhole', chapters: [3] },
+  openHand: { file: 'open-hand', label: 'an open hand with nothing in it', chapters: [3] },
 };
 type Box = [left: number, top: number, width: number, height: number];
 const ROOM: Record<string, Box> = {
   wardrobe: [95, 45, 360, 760], bed: [430, 490, 700, 370], wall: [560, 180, 480, 280],
   mirror: [1088, 160, 155, 355], window: [1250, 10, 286, 600], phone: [775, 640, 150, 145],
 };
+const CORRIDOR: Record<string, Box> = { corridorDoor: [225, 75, 225, 880], envelope: [505, 850, 190, 100], floor: [860, 690, 240, 230] };
+const NEAR_DOOR: Record<string, Box> = { corridorDoor: [604, 180, 340, 480], doorframe: [946, 470, 110, 110], hand: [680, 765, 170, 110] };
+const SLEEPER: Record<string, Box> = { sleeper: [680, 515, 330, 235], sleeperHand: [525, 755, 145, 115] };
 /** Where each thing sits in the 1536 × 1024 drawing. */
 const SPOTS: Record<number, Partial<Record<View, Record<string, Box>>>> = {
   1: { room: ROOM, door: { door: [578, 160, 386, 645] } },
@@ -27,9 +44,14 @@ const SPOTS: Record<number, Partial<Record<View, Record<string, Box>>>> = {
     room: { ...ROOM, wardrobe: [296, 45, 160, 760], calendar: [118, 300, 150, 190] },
     door: { door: [578, 160, 386, 645] }, doorOpen: { door: [578, 160, 386, 645] },
   },
+  3: {
+    corridor: CORRIDOR, corridorOpen: { ...CORRIDOR, farDoor: [682, 294, 214, 360] }, corridorTwo: { ...CORRIDOR, farDoor: [682, 294, 214, 360] },
+    nearDoor: NEAR_DOOR, underDoor: NEAR_DOOR,
+    sleeperFar: SLEEPER, sleeperNear: { ...SLEEPER, roomWardrobe: [95, 45, 360, 760] }, sleeperAjar: { ...SLEEPER, roomWardrobe: [95, 45, 360, 760] },
+  },
 };
 /** Close-ups have no spots, so a narrow screen turns to the part that matters. */
-const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calendar: 740, mirrorHeld: 768, mirrorBack: 768, mirrorHand: 768 };
+const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calendar: 740, mirrorHeld: 768, mirrorBack: 768, mirrorHand: 768, figure: 790, sleeperAjar: 420, fist: 640, openHand: 700 };
 /** October 2012 as it was copied: every date one square too late. */
 const COPIED_MONTH = Array.from({ length: 31 }, (_, i) => ({ day: i + 1, column: (i + 1) % 7, row: Math.floor((i + 1) / 7) }));
 const DROPS = Array.from({ length: 26 }, (_, i) => ({ x: 1318 + ((i * 83) % 216), delay: -((i * 37) % 100) / 60, length: 34 + ((i * 29) % 48) }));
@@ -67,7 +89,7 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
         {files.map((file) => (
           <img key={file} className={[DRAWINGS[view].file === file && 'shown', file === 'no-door' && 'erased'].filter(Boolean).join(' ')} src={`${ART}${file}.webp`} alt="" width={1536} height={1024} />
         ))}
-        <svg className={`marks ${view === 'room' ? 'shown' : ''}`} viewBox="0 0 1536 1024" aria-hidden="true">
+        {chapter < 3 && <svg className={`marks ${view === 'room' ? 'shown' : ''}`} viewBox="0 0 1536 1024" aria-hidden="true">
           <defs>
             <filter id="pencil" x="-5%" y="-20%" width="110%" height="140%">
               <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="1" result="n">
@@ -100,7 +122,8 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
             {memory && <text className="fresh" x="600" y="424">{memory.length > 40 ? `${memory.slice(0, 38).trimEnd()}…` : memory}</text>}
             {flags.includes('memoryRefused') && <path className="rule" d="M600 428C700 422 820 431 985 424" />}
           </g>
-        </svg>
+        </svg>}
+        {chapter === 3 && <CorridorMarks view={view} flags={flags} clue={clue} />}
         {chapter === 2 && (
           <svg className="marks closeup" viewBox="0 0 1536 1024" aria-hidden="true">
             <defs>
@@ -130,7 +153,7 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
         )}
         {scene && state && !state.asking && !state.chapterEnded && Object.entries(spots).map(([id, [left, y, w, h]]) => {
           const object = scene.objects.find((o) => o.id === id);
-          return object && (
+          return object && holds(object.when, state) && (
             <button key={id} type="button" className={`spot spot-${id} ${state.looks[`${scene.id}/${id}`] ? 'seen' : ''}`} aria-label={`Look at: ${object.name}`} onClick={() => onLook(id)}
               style={{ left: `${left / 15.36}%`, top: `${y / 10.24}%`, width: `${w / 15.36}%`, height: `${h / 10.24}%` }}>
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M14 22C34-2 82 0 94 34 104 70 74 99 42 97 8 95-4 58 10 26 18 10 40 2 60 5" /></svg>
@@ -140,5 +163,34 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
         })}
       </div>
     </div>
+  );
+}
+
+/** What is written on things in the corridor, and the envelope lying in it. */
+function CorridorMarks({ view, flags, clue }: { view: View; flags: string[]; clue: (id: string) => boolean }) {
+  const on = (...views: View[]) => (views.includes(view) ? 'shown' : '');
+  return (
+    <svg className="marks closeup" viewBox="0 0 1536 1024" aria-hidden="true">
+      <defs>
+        <filter id="scratch" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="4" /></filter>
+      </defs>
+      <g className={on('corridor', 'corridorOpen', 'corridorTwo')}>
+        <path className="pale page" d="M534 884 648 872 668 918 548 932Z" />
+        <path d="M534 884 604 904 648 872" />
+      </g>
+      <g className={on('nearDoor', 'underDoor')}>
+        {!flags.includes('childSpoke') && <path className="gap" d="M604 788H938V808H604Z" />}
+        <g filter="url(#scratch)">
+          <g className="chalk">
+            <text x="772" y="516" fontSize="50" textAnchor="middle" opacity=".7">R</text>
+            <path d="M966 424H1010" />
+            {flags.includes('nArrived') && <path d="M966 246H1010" />}
+            <text x="1024" y="438" fontSize="40">124 cm</text>
+          </g>
+        </g>
+      </g>
+      <g className={on('envelope')} filter="url(#scratch)"><text x="768" y="512" fontSize="92" textAnchor="middle" transform="rotate(-2.4 768 492)">LET HER FINISH.</text></g>
+      <g className={on('envelopeBack')} filter="url(#scratch)">{clue('C21') && <text x="768" y="660" fontSize="58" textAnchor="middle" transform="rotate(3.1 768 490)">I waited until Ma came.</text>}</g>
+    </svg>
   );
 }

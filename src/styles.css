@@ -108,6 +108,9 @@ textarea:focus-visible { outline-offset: 0; }
 .closeup > g { opacity: 0; fill: #262626; font-family: var(--hand); transition: opacity .7s; }
 .closeup path:not(.pale), .ringed { fill: none; stroke: #3a3a3a; stroke-width: 2.4; }
 .ringed { stroke-width: 5; }
+.closeup .gap { fill: #1c1c1c; stroke: none; }
+.closeup .chalk { fill: #c9c9c5; }
+.closeup .chalk path { stroke: #c9c9c5; }
 
 .spot { position: absolute; color: #f2f2ef; text-align: center; touch-action: pan-x; }
 .spot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

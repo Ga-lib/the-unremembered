@@ -41,8 +41,18 @@ describe('playing chapter 1', () => {
     for (const text of ['answer it', 'say nothing', 'leave the room']) await say(text);
     expect(await screen.findByText('End of chapter 2')).toBeTruthy();
     expect(screen.getByText('You gave the voice no answer.')).toBeTruthy();
+
+    await press('Go on to chapter 3');
+    expect(await screen.findByText(/There are three doors ahead/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Look at: Envelope' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Look at: Far door' })).toBeNull();
+    for (const text of ['listen at the door', 'wait', 'open the envelope', 'back of the envelope', 'floor']) await say(text);
+    expect(screen.getByRole('button', { name: 'Look at: Far door' })).toBeTruthy();
+    for (const text of ['sleeping figure', 'walk away']) await say(text);
+    expect(await screen.findByText('End of chapter 3')).toBeTruthy();
+    expect(screen.getByText('You let the child finish.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Go on/ })).toBeNull();
-  });
+  }, 20_000);
 
   it('continues where the player stopped, and asks before erasing', async () => {
     const first = render(<App />);

@@ -16,11 +16,39 @@ export function linesFromHistory(story: Story, state: GameState): Line[] {
   return understood.slice(last).flatMap((entry) => findResponse(story, entry)?.lines ?? []);
 }
 
-export type View = 'room' | 'door' | 'noDoor' | 'doorOpen' | 'photo' | 'photoBack' | 'calendar' | 'mirrorHeld' | 'mirrorBack' | 'mirrorHand';
+export type View =
+  | 'room' | 'door' | 'noDoor' | 'doorOpen' | 'photo' | 'photoBack' | 'calendar' | 'mirrorHeld' | 'mirrorBack' | 'mirrorHand'
+  | 'corridor' | 'corridorOpen' | 'corridorTwo' | 'nearDoor' | 'underDoor' | 'envelope' | 'envelopeBack' | 'figure'
+  | 'sleeperFar' | 'sleeperNear' | 'sleeperAjar' | 'fist' | 'openHand';
 
 /** The last thing the player did in this scene. */
 export const lastResult = (state: GameState): string =>
   (state.turnsInScene > 0 && state.history.findLast((h) => h.kind !== 'event' && h.result !== null && h.sceneId === state.sceneId)?.result) || '';
+
+/** Chapter 3: what somebody else has just done is drawn before what the player did. */
+function facingCorridor(state: GameState): View {
+  if (state.chapterEnded) return 'openHand';
+  const has = (flag: string) => state.flags.includes(flag);
+  const corridor = has('doorMissing') ? 'corridorTwo' : has('roomOpen') ? 'corridorOpen' : 'corridor';
+  if (state.turnsInScene === 0) return corridor;
+  const since = state.history.slice(state.history.findLastIndex((h) => h.kind !== 'event' && h.result !== null)).map((h) => h.result);
+  if (since.some((r) => r?.startsWith('event.nArrives'))) return 'figure';
+  if (since.includes('event.roomOpens') || since.includes('event.doorMissing')) return corridor;
+
+  const last = lastResult(state);
+  const sleeper = has('enteredSecondRoom') ? 'sleeperNear' : 'sleeperFar';
+  switch (last.split('.')[0]) {
+    case 'door': case 'child': case 'frame': return 'nearDoor';
+    case 'hand': return last === 'hand.gone' ? 'nearDoor' : 'underDoor';
+    case 'envelope': return 'envelope';
+    case 'envelopeBack': return 'envelopeBack';
+    case 'n': return 'figure';
+    case 'room': case 'sleeper': return sleeper;
+    case 'fist': return 'fist';
+    case 'wardrobe': return last === 'wardrobe.ajar' ? 'sleeperAjar' : 'sleeperNear';
+    default: return corridor;
+  }
+}
 
 /** Which drawing is on the page. It follows whatever the player did last. */
 export function facing(state: GameState): View {
@@ -29,6 +57,7 @@ export function facing(state: GameState): View {
     if (state.chapterEnded) return 'noDoor';
     return last !== 'turn.again' && /^(door|turn|leave)\./.test(last) ? 'door' : 'room';
   }
+  if (state.chapter === 3) return facingCorridor(state);
   if (last.startsWith('door.')) return state.flags.includes('doorOpen') || state.chapterEnded ? 'doorOpen' : 'door';
   if (last.startsWith('photoBack.')) return 'photoBack';
   if (last.startsWith('photo.')) return 'photo';

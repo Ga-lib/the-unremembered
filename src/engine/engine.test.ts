@@ -179,7 +179,7 @@ describe('chapter 2', () => {
     const { state } = play(['wardrobe', 'take the photograph', 'mirror', 'answer the phone', 'who is him', 'it could be true', 'leave the room'], begin());
     expect(state).toMatchObject({ chapterEnded: true, vars: { identityDrift: 2 } });
     expect(facing(state)).toBe('doorOpen');
-    expect(nextChapter(story, state)).toBeNull();
+    expect(nextChapter(story, state)?.sceneId).toBe('ch3.corridor');
   });
 
   it('can be ignored, heard later and rejected', () => {
@@ -217,6 +217,115 @@ describe('chapter 2', () => {
     const { state } = play(['wardrobe', 'take the photograph', 'mirror', 'answer it'], begin());
     expect(last(state)).toBe('call.answer');
     expect(linesFromHistory(story, JSON.parse(JSON.stringify(state))).some((l) => l.by === 'voice')).toBe(true);
+  });
+});
+
+describe('chapter 3', () => {
+  const begin = () => {
+    const first = play(['wait', 'mirror', 'mirror', 'mirror', 'phone', 'wall', 'phone', 'bed']);
+    const one = play(['turn around', 'open the door'], answerMemory(story, first.state, 'rain on a tin roof').state).state;
+    const two = play(['wardrobe', 'take the photograph', 'photograph', 'photograph', 'mirror', 'answer the phone', 'who is him', 'leave the room'], nextChapter(story, one)!).state;
+    return nextChapter(story, two)!;
+  };
+  const met = ['listen at the door', 'wait', 'open the envelope', 'back of the envelope'];
+
+  it('continues from chapter 2 with everything the player had', () => {
+    const state = begin();
+    expect(state).toMatchObject({ sceneId: 'ch3.corridor', chapter: 3, chapterEnded: false, turnsInScene: 0, memorySeed: 'rain on a tin roof' });
+    expect(clues(state)).toEqual(expect.arrayContaining(['C05', 'C10', 'C13']));
+    expect(linesFromHistory(story, state)).toEqual(story.scenes['ch3.corridor'].intro);
+    expect(facing(state)).toBe('corridor');
+  });
+
+  it('lets the child finish, or loses the start of her sentence, but never both', () => {
+    const from = begin();
+    const patient = play(['listen at the door', 'don\u2019t answer'], from).state;
+    expect(clues(patient)).toEqual(expect.arrayContaining(['C16', 'C18']));
+    expect(patient.vars.childTrust).toBe(2);
+    expect(availableActions(story, patient).map((a) => a.id)).not.toContain('answerChild');
+
+    const early = play(['look at the nearest door', 'answer the child'], from).state;
+    expect(early.vars).toMatchObject({ childTrust: 0, memoryDebt: from.vars.memoryDebt + 1, identityDrift: from.vars.identityDrift + 1 });
+    expect(clues(early)).toContain('C16');
+    expect(clues(early)).not.toContain('C18');
+    expect(availableActions(story, early).map((a) => a.id)).not.toContain('waitChild');
+    expect(clues(play(['what did you hear'], early).state)).toContain('C18');
+  });
+
+  it('gives the sentence on the back by both routes', () => {
+    expect(clues(play(['wait', 'what did you write'], play(['nearest door'], begin()).state).state)).toContain('C21');
+    expect(clues(play(['open the envelope', 'turn it over'], begin()).state)).toContain('C21');
+  });
+
+  it('brings N, then the open room, one turn at a time and without being asked', () => {
+    const turns = [...met, 'floor'].reduce<GameState[]>((all, text) => [...all, play([text], all.at(-1)!).state], [begin()]);
+    expect(turns.map((s) => facing(s))).toEqual(['corridor', 'nearDoor', 'nearDoor', 'envelope', 'figure', 'corridorOpen']);
+    expect(results(play(['listen at the door', 'open the envelope', 'answer her'], begin()).state)).toContain('event.nArrivesLate');
+  });
+
+  it('allows trusting or challenging N, not both', () => {
+    const from = play(met, begin()).state;
+    for (const [text, trust] of [['trust N', 2], ['don\u2019t trust him', 0]] as const) {
+      const { state } = play([text], from);
+      expect(state.vars.nTrust).toBe(trust);
+      expect(availableActions(story, state).map((a) => a.id)).not.toEqual(expect.arrayContaining(['trustN']));
+      expect(availableActions(story, state).map((a) => a.id)).not.toEqual(expect.arrayContaining(['challengeN']));
+    }
+  });
+
+  it('shows the sleeper from the doorway or from inside, and changes after being looked at', () => {
+    const from = play([...met, 'floor'], begin()).state;
+    const outside = play(['watch from the doorway', 'sleeping figure'], from);
+    expect(facing(outside.state)).toBe('sleeperFar');
+    expect(clues(outside.state)).toEqual(expect.arrayContaining(['C23', 'X06']));
+    const near = play(['go in', 'sleeping figure', 'sleeping figure', 'wardrobe', 'wardrobe'], from).state;
+    expect(clues(near)).toContain('C24');
+    expect(near.flags).toEqual(expect.arrayContaining(['handMoved', 'doorMissing']));
+    expect(near.vars.identityDrift).toBe(from.vars.identityDrift + 1);
+    expect(facing(near)).toBe('sleeperAjar');
+    expect(facing(play(['floor'], near).state)).toBe('corridorTwo');
+  });
+
+  it.each([
+    ['leave.needChild', []],
+    ['leave.needEnvelope', ['listen at the door']],
+    ['leave.needN', ['listen at the door', 'open the envelope']],
+    ['leave.needNote', ['listen at the door', 'open the envelope', 'floor', 'floor']],
+    ['leave.needSleeper', [...met, 'floor']],
+  ])('says what is missing when the player walks away: %s', (id, texts) => {
+    const { state } = play([...texts, 'walk away'], begin());
+    expect(results(state)).toContain(id);
+    expect(state.chapterEnded).toBe(false);
+  });
+
+  it('ends with the closed hand, always after a door has gone', () => {
+    const quick = play([...met, 'floor', 'sleeping figure', 'walk away'], begin());
+    expect(quick.state).toMatchObject({ chapterEnded: true });
+    expect(quick.state.flags).toContain('doorMissing');
+    expect(quick.lines.at(-1)!.text).toBe('Your fingers are closed.');
+    expect(facing(quick.state)).toBe('openHand');
+    const slow = play([...met, 'floor', 'sleeping figure', 'n', 'n', 'walk away'], begin());
+    expect(results(slow.state)).toContain('leave.lastDoor');
+    expect(nextChapter(story, slow.state)).toBeNull();
+  });
+
+  it('can show every clue it counts, and shows no line meant for later chapters', () => {
+    const { state } = play([
+      'nearest door', 'nearest door', 'listen', 'wait', 'envelope', 'open the envelope', 'back of the envelope', 'floor', 'floor', 'floor', 'doorframe',
+      'sleeping figure', 'sleeping figure', 'closed hand', 'show N the photograph', 'ask about the button', 'ask the sleeper who he is', 'who made you',
+    ], begin());
+    expect(clues(state)).toEqual(expect.arrayContaining([...story.chapters[2].clues, 'X05', 'X06']));
+    const said = JSON.stringify(story.scenes['ch3.corridor']) + JSON.stringify(story.chapters[2].clues.map((id) => story.clues[id]));
+    expect(said).not.toMatch(/rumi|rehears|author|source list|chapter 0/i);
+  });
+
+  it('has no response that can never be reached', () => {
+    // Each look has at most one response without a condition, and it comes last.
+    for (const scene of Object.values(story.scenes)) {
+      for (const list of [...scene.objects.map((o) => o.look), ...scene.actions.map((a) => a.responses)]) {
+        expect(list.slice(0, -1).filter((r) => !r.when).map((r) => r.id)).toEqual([]);
+      }
+    }
   });
 });
 
