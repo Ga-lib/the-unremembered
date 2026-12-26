@@ -28,7 +28,7 @@ export const corridorVisit: SceneDef = {
     { by: 'child', text: 'Galib?' },
   ],
   characters: [
-    { id: 'child', name: 'the Child', aliases: ['child', 'girl', 'little girl', 'the girl', 'voice behind the door'], when: { flag: 'childSpoke' } },
+    { id: 'child', name: 'the Child', aliases: ['child', 'girl', 'little girl', 'the girl', 'voice behind the door'] },
     { id: 'n', name: 'N', aliases: ['n', 'the tall figure', 'man in the coat', 'tall man'], when: { flag: 'nArrived' } },
     { id: 'sleeper', name: 'the sleeping duplicate', aliases: ['sleeping duplicate', 'duplicate', 'sleeping figure', 'second galib', 'sleeping galib'], when: duplicateVisible },
   ],
@@ -148,7 +148,7 @@ export const corridorVisit: SceneDef = {
       responses: [{ ...childStatement, id: 'child.listen' }],
     },
     {
-      id: 'answerChild', label: 'Answer the child', intents: ['answer', 'talk', 'speak'], target: 'child',
+      id: 'answerChild', label: 'Answer the child', intents: ['answer'], target: 'child',
       phrases: ['answer the child', 'answer her', 'speak to the child', 'tell her', 'reply to the girl'],
       when: { not: childFinished },
       responses: [{
@@ -260,15 +260,15 @@ export const corridorVisit: SceneDef = {
       responses: [{ id: 'sleeper.handAction', lines: [{ by: 'galib', text: 'It isn’t holding anything.' }], effects: [{ clue: 'C25' }] }],
     },
     {
-      id: 'leave', label: 'Leave the second bedroom', intents: ['leave', 'go', 'open'], target: 'farDoor',
+      id: 'leave', label: 'Leave the second bedroom', intents: ['leave', 'open'], target: 'farDoor',
       phrases: ['leave the second bedroom', 'leave the room', 'leave', 'go back to the corridor', 'exit the bedroom'],
       responses: [
-        { id: 'leave.needC16', when: { all: [{ not: { clue: 'C16' } }, { not: { flag: 'leaveHintC16' } }] }, lines: [{ by: 'narrator', text: 'The corridor holds you here. You have not listened at the nearest door.' }] },
-        { id: 'leave.needC17', when: { all: [{ not: { clue: 'C17' } }, { not: { flag: 'leaveHintC17' } }] }, lines: [{ by: 'narrator', text: 'The envelope is still on the floor. Its warning has not been read.' }] },
-        { id: 'leave.needC21', when: { all: [{ not: { clue: 'C21' } }, { not: { flag: 'leaveHintC21' } }] }, lines: [{ by: 'narrator', text: 'There is writing on the reverse of the envelope. You have not turned it over.' }] },
-        { id: 'leave.needN', when: { all: [{ not: { flag: 'nIntroduced' } }, { not: { flag: 'leaveHintN' } }] }, lines: [{ by: 'narrator', text: 'Someone is due to speak in this corridor. You have not heard his name.' }] },
-        { id: 'leave.needRoom', when: { all: [{ not: { flag: 'roomOpen' } }, { not: { flag: 'leaveHintRoom' } }] }, lines: [{ by: 'narrator', text: 'The far door is still closed. You cannot leave through a room you have not seen.' }] },
-        { id: 'leave.needC23', when: { all: [{ not: { clue: 'C23' } }, { not: { flag: 'leaveHintC23' } }] }, lines: [{ by: 'narrator', text: 'The figure on the bed is visible. You have not looked closely enough to know what it wears.' }] },
+        { id: 'leave.needC16', when: { all: [{ not: { clue: 'C16' } }, { not: { flag: 'leaveHintC16' } }] }, effects: [{ set: 'leaveHintC16' }], lines: [{ by: 'narrator', text: 'The corridor holds you here. You have not listened at the nearest door.' }] },
+        { id: 'leave.needC17', when: { all: [{ not: { clue: 'C17' } }, { not: { flag: 'leaveHintC17' } }] }, effects: [{ set: 'leaveHintC17' }], lines: [{ by: 'narrator', text: 'The envelope is still on the floor. Its warning has not been read.' }] },
+        { id: 'leave.needC21', when: { all: [{ not: { clue: 'C21' } }, { not: { flag: 'leaveHintC21' } }] }, effects: [{ set: 'leaveHintC21' }], lines: [{ by: 'narrator', text: 'There is writing on the reverse of the envelope. You have not turned it over.' }] },
+        { id: 'leave.needN', when: { all: [{ not: { flag: 'nIntroduced' } }, { not: { flag: 'leaveHintN' } }] }, effects: [{ set: 'leaveHintN' }], lines: [{ by: 'narrator', text: 'Someone is due to speak in this corridor. You have not heard his name.' }] },
+        { id: 'leave.needRoom', when: { all: [{ not: { flag: 'roomOpen' } }, { not: { flag: 'leaveHintRoom' } }] }, effects: [{ set: 'leaveHintRoom' }], lines: [{ by: 'narrator', text: 'The far door is still closed. You cannot leave through a room you have not seen.' }] },
+        { id: 'leave.needC23', when: { all: [{ not: { clue: 'C23' } }, { not: { flag: 'leaveHintC23' } }] }, effects: [{ set: 'leaveHintC23' }], lines: [{ by: 'narrator', text: 'The figure on the bed is visible. You have not looked closely enough to know what it wears.' }] },
         {
           id: 'leave.complete',
           when: { all: [{ clue: 'C16' }, { clue: 'C17' }, { clue: 'C21' }, { clue: 'C23' }, { flag: 'nIntroduced' }, { flag: 'roomOpen' }] },
