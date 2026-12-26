@@ -1,4 +1,4 @@
-import { parse, suggest } from './parser';
+import { isOffered, parse, suggest } from './parser';
 import {
   VAR_NAMES,
   type ActionDef, type Condition, type Effect, type GameState, type HistoryEntry, type Line,
@@ -43,6 +43,10 @@ export const visibleObjects = (story: Story, state: GameState): ObjectDef[] =>
 
 export const availableActions = (story: Story, state: GameState): ActionDef[] =>
   story.scenes[state.sceneId].actions.filter((a) => holds(a.when, state));
+
+/** The actions shown as choices. */
+export const offeredActions = (story: Story, state: GameState): ActionDef[] =>
+  availableActions(story, state).filter((a) => isOffered(a, (condition) => holds(condition, state)));
 
 /** Moves to a scene and starts its turn count again. The caller shows the scene's intro. */
 export function enterScene(story: Story, state: GameState, sceneId: string): GameState {

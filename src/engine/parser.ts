@@ -111,6 +111,9 @@ function findIntent(words: string[]): Intent | null {
   return best?.intent ?? null;
 }
 
+/** Some actions can be typed but are not put in front of the player, or not yet. */
+export const isOffered = (action: ActionDef, holds: Holds) => (typeof action.suggest === 'object' ? holds(action.suggest) : action.suggest !== false);
+
 export function suggest(scene: SceneDef, state: GameState, holds: Holds): Suggestion[] {
   const looks = (id: string) => state.looks[`${scene.id}/${id}`] ?? 0;
   const objects = scene.objects
@@ -118,7 +121,7 @@ export function suggest(scene: SceneDef, state: GameState, holds: Holds): Sugges
     .sort((a, b) => looks(a.id) - looks(b.id))
     .map((o): Suggestion => ({ kind: 'object', id: o.id, label: o.name }));
   const actions = scene.actions
-    .filter((a) => a.suggest !== false && holds(a.when))
+    .filter((a) => holds(a.when) && isOffered(a, holds))
     .map((a): Suggestion => ({ kind: 'action', id: a.id, label: a.label }));
   return [...objects.slice(0, 2), ...actions.slice(0, 2), ...objects.slice(2)].slice(0, 4);
 }

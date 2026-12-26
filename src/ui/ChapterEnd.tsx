@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { GameState, Line } from '../engine/types';
 import { story } from '../story';
+import { playerLog } from '../story/playerLog';
 import { Lines } from './Lines';
 
 function recap(state: GameState): ReactNode[] {
@@ -18,6 +19,15 @@ function recap(state: GameState): ReactNode[] {
       did('enteredSecondRoom') ? 'You went into the second bedroom.' : did('watchedFromThreshold') ? 'You watched the sleeper from the doorway.' : 'You looked at the sleeper and went no closer.',
     ];
   }
+  if (state.chapter === 4) {
+    return [
+      did('playerLogRead') ? 'You read the record of what you had done.' : 'You left the record of what you had done closed.',
+      did('occupiedFourthChair') ? 'You sat in the fourth chair.' : did('leftFourthChairEmpty') ? 'You left the fourth chair empty.' : 'You looked at the fourth chair and made no decision about it.',
+      did('trustedFourthWarning')
+        ? did('challengedFourth') ? 'You believed N’s warning, and questioned the voice all the same.' : 'You believed N’s warning about the voice.'
+        : did('challengedFourth') ? 'You questioned the voice from the empty chair.' : 'You took nobody’s side.',
+    ];
+  }
   return [
     did('reflectionInspectedFirst') ? 'You let the mirror show you the photograph before you touched it.' : 'You took the photograph before you looked in the mirror.',
     did('callAnswered') ? 'You answered a call from your own number.' : 'You let your own number ring, and listened to what it left.',
@@ -32,7 +42,7 @@ export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) 
   const found = state.discoveredClues.filter((c) => clues.includes(c.id)).length;
   return (
     <div className="telling">
-      <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} /></div>
+      <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} log={playerLog(story, state)} /></div>
       <h1 className="chapter"><span>End of chapter {state.chapter}</span> {story.scenes[state.sceneId].title}</h1>
       <ul className="recap">
         {recap(state).map((item, i) => <li key={i}>{item}</li>)}

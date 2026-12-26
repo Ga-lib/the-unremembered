@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MEMORY_LIMIT, availableActions, visibleObjects, type TurnInput } from '../engine/engine';
+import { MEMORY_LIMIT, offeredActions, visibleObjects, type TurnInput } from '../engine/engine';
 import type { GameState, SceneDef } from '../engine/types';
 import { story } from '../story';
+import { playerLog } from '../story/playerLog';
 import { Lines } from './Lines';
 import type { Page } from './useGame';
 
@@ -19,14 +20,14 @@ export function StoryPage({ scene, state, page, onAct, onRemember }: Props) {
     setText('');
   };
   const asking = state.asking === 'memory';
-  const actions = availableActions(story, state).filter((a) => a.suggest !== false);
+  const actions = offeredActions(story, state);
 
   return (
     <>
       <div className="telling" ref={scroller}>
         {state.turnsInScene === 0 && <h1 className="chapter"><span>Chapter {scene.chapter}</span> {scene.title}</h1>}
         <div aria-live="polite" key={`${state.sceneId}/${state.turnsInScene}`}>
-          <Lines lines={page.lines} memory={state.memorySeed} />
+          <Lines lines={page.lines} memory={state.memorySeed} log={playerLog(story, state)} />
           {page.newClues.length > 0 && <p className="noted">Noted in your journal: {page.newClues.map((id) => story.clues[id].title.toLowerCase()).join(', ')}.</p>}
         </div>
         <div role="status">

@@ -66,8 +66,8 @@ export interface ActionDef {
   /** Extra words that point to this action, such as "who wrote". */
   phrases?: string[];
   when?: Condition;
-  /** Whether to offer it as a suggestion. Defaults to true. */
-  suggest?: boolean;
+  /** Whether, or when, to offer it as a choice. It can be typed either way. Defaults to true. */
+  suggest?: boolean | Condition;
   responses: Response[];
 }
 

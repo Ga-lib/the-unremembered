@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { story } from '../story';
 import { facing, linesFromHistory } from '../story/lines';
-import { answerMemory, availableActions, holds, newGame, nextChapter, takeTurn, visibleObjects } from './engine';
+import { playerLog } from '../story/playerLog';
+import { answerMemory, availableActions, offeredActions, holds, newGame, nextChapter, takeTurn, visibleObjects } from './engine';
 import { normalize, parse } from './parser';
 import type { GameState, Story, TurnResult } from './types';
 
@@ -306,7 +307,7 @@ describe('chapter 3', () => {
     expect(facing(quick.state)).toBe('openHand');
     const slow = play([...met, 'floor', 'sleeping figure', 'n', 'n', 'walk away'], begin());
     expect(results(slow.state)).toContain('leave.lastDoor');
-    expect(nextChapter(story, slow.state)).toBeNull();
+    expect(nextChapter(story, slow.state)).toMatchObject({ sceneId: 'ch4.records', chapter: 4 });
   });
 
   it('can show every clue it counts, and shows no line meant for later chapters', () => {
@@ -329,6 +330,96 @@ describe('chapter 3', () => {
   });
 });
 
+describe('chapter 4', () => {
+  const begin = () => {
+    const first = play(['wait', 'mirror', 'mirror', 'mirror', 'phone', 'wall', 'phone', 'bed']);
+    const one = play(['turn around', 'open the door'], answerMemory(story, first.state, 'rain on a tin roof').state).state;
+    const two = play(['wardrobe', 'take the photograph', 'photograph', 'photograph', 'mirror', 'answer the phone', 'who is him', 'leave the room'], nextChapter(story, one)!).state;
+    const three = play(['listen at the door', 'wait', 'open the envelope', 'back of the envelope', 'trust N', 'go in', 'sleeping figure', 'sleeping figure', 'walk away'], nextChapter(story, two)!).state;
+    return nextChapter(story, three)!;
+  };
+
+  it('starts in the record room, with three shadows and N standing', () => {
+    const state = begin();
+    expect(state).toMatchObject({ sceneId: 'ch4.records', chapter: 4, chapterEnded: false });
+    expect(facing(state)).toBe('records');
+  });
+
+  it('writes down only what was done in this save, in order', () => {
+    const { state } = play(['chair', 'leave the chair empty', 'drawer', 'drawer', 'read the log'], begin());
+    const log = playerLog(story, state);
+    expect(log.slice(0, 3)).toEqual(['You began in the bedroom.', 'You waited before turning around.', 'You wrote a memory on the wall.']);
+    expect(log).toEqual(expect.arrayContaining(['You answered a call from your own number.', 'You let the child finish.', 'You left the fourth chair empty.']));
+    expect(log.indexOf('You left the fourth chair empty.')).toBeLessThan(log.indexOf('You opened this file.'));
+    expect(log.join()).not.toMatch(/sat in|before she had finished|challenged/);
+    expect(log.join()).not.toContain('rain on a tin roof');
+    expect(facing(state)).toBe('log');
+    expect(state.vars).toMatchObject({ fourthPresence: 1, playerAwareness: begin().vars.playerAwareness + 2 });
+  });
+
+  it('lets the chair speak a turn after the log is read, or refused', () => {
+    for (const decision of ['read the log', 'leave the log closed']) {
+      const before = play(['drawer', 'drawer', decision], begin()).state;
+      expect(before.flags).not.toContain('fourthSpoke');
+      const after = play(['table'], before).state;
+      expect(after.flags).toEqual(expect.arrayContaining(['fourthSpoke', 'nBackedAway']));
+      expect(clues(after)).toContain('C29');
+      expect(facing(after)).toBe('recordsAfter');
+      expect(availableActions(story, after).some((a) => a.id === 'readLog')).toBe(decision !== 'read the log');
+    }
+  });
+
+  it('gives the list and the log by their second routes', () => {
+    expect(clues(play(['who is the fourth'], begin()).state)).toContain('C26');
+    expect(clues(play(['chair', 'what have you recorded'], begin()).state)).toContain('C28');
+  });
+
+  it('offers the questions for the voice one after another, though any can be typed', () => {
+    const offered = (state: GameState) => offeredActions(story, state).map((a) => a.id);
+    const spoken = play(['chair', 'drawer', 'open the drawer', 'read the log', 'table'], begin()).state;
+    expect(offered(spoken)).toContain('askWhat');
+    for (const id of ['askWatching', 'askWrong', 'challengeFourth']) expect(offered(spoken)).not.toContain(id);
+    expect(offered(play(['what are you'], spoken).state)).toEqual(expect.arrayContaining(['askWatching', 'challengeFourth']));
+    expect(results(play(['can the log be wrong'], spoken).state)).toContain('fourth.wrong');
+  });
+
+  it('allows sitting in the chair or leaving it empty, not both', () => {
+    const from = play(['chair'], begin()).state;
+    for (const text of ['sit down', 'leave the chair empty']) {
+      const left = availableActions(story, play([text], from).state).map((a) => a.id);
+      expect(left).not.toContain('sitChair');
+      expect(left).not.toContain('leaveChair');
+    }
+  });
+
+  it.each([
+    ['leave.needRecord', ['mirror']],
+    ['leave.needChair', ['paper', 'mirror']],
+    ['leave.needLog', ['paper', 'chair', 'mirror']],
+    ['leave.needVoice', ['mirror', 'paper', 'chair', 'drawer', 'read the log']],
+  ])('says what is missing at the mirror: %s', (id, texts) => {
+    const { state } = play([...texts, 'step through the mirror'], begin());
+    expect(results(state)).toContain(id);
+    expect(state.chapterEnded).toBe(false);
+  });
+
+  it('ends by stepping through the mirror', () => {
+    const { state, lines } = play(['paper', 'chair', 'drawer', 'read the log', 'mirror', 'step through the mirror'], begin());
+    expect(state).toMatchObject({ chapterEnded: true });
+    expect(state.flags).toEqual(expect.arrayContaining(['authorRoomSeen', 'authorNamed', 'nWarned']));
+    expect(lines.at(-1)!.text).toBe('You step through.');
+    expect(facing(state)).toBe('workroomLit');
+  });
+
+  it('can show every clue it counts, and gives nothing away', () => {
+    const { state } = play(['paper', 'chair', 'drawer', 'read the log', 'table', 'can you change it', 'mirror', 'mirror', 'mirror'], begin());
+    expect(clues(state)).toEqual(expect.arrayContaining([...story.chapters[3].clues, 'X07', 'X08', 'X09']));
+    expect(facing(state)).toBe('workroomLit');
+    const shown = JSON.stringify(story.scenes['ch4.records']) + JSON.stringify([...story.chapters[3].clues, 'X07', 'X08', 'X09'].map((c) => story.clues[c]));
+    expect(shown).not.toMatch(/rumi|rehears|chapter 0|playthrough/i);
+  });
+});
+
 describe('the whole story so far', () => {
   it('cannot get stuck: a player who only taps things always reaches the end', () => {
     // A small repeatable generator, so a failure can be replayed from its seed.
@@ -348,7 +439,7 @@ describe('the whole story so far', () => {
         if (state.asking) { state = answerMemory(story, state, pick(2) ? 'x' : null).state; continue; }
         const choices = [
           ...visibleObjects(story, state).map((o) => ({ kind: 'object' as const, id: o.id })),
-          ...availableActions(story, state).filter((a) => a.suggest !== false).map((a) => ({ kind: 'action' as const, id: a.id })),
+          ...offeredActions(story, state).map((a) => ({ kind: 'action' as const, id: a.id })),
         ];
         const result = takeTurn(story, state, choices[pick(choices.length)]);
         expect(result.understood).toBe(true);

@@ -51,6 +51,12 @@ describe('playing chapter 1', () => {
     for (const text of ['sleeping figure', 'walk away']) await say(text);
     expect(await screen.findByText('End of chapter 3')).toBeTruthy();
     expect(screen.getByText('You let the child finish.')).toBeTruthy();
+
+    await press('Go on to chapter 4');
+    for (const text of ['chair', 'sit down', 'drawer', 'open the drawer', 'read the log']) await say(text);
+    expect(screen.getByText('You sat in the fourth chair.', { selector: 'li' })).toBeTruthy();
+    for (const text of ['paper', 'mirror', 'step through the mirror']) await say(text);
+    expect(await screen.findByText('End of chapter 4')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Go on/ })).toBeNull();
   }, 20_000);
 

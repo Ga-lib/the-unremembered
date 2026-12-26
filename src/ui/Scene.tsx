@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { holds } from '../engine/engine';
 import type { GameState, SceneDef } from '../engine/types';
+import { story } from '../story';
 import { lastResult, type View } from '../story/lines';
+import { playerLog } from '../story/playerLog';
 
 const ART = `${import.meta.env.BASE_URL}art/`;
 const DRAWINGS: Record<View, { file: string; label: string; chapters: number[] }> = {
@@ -28,6 +30,16 @@ const DRAWINGS: Record<View, { file: string; label: string; chapters: number[] }
   sleeperAjar: { file: 'room-inside', label: 'your bedroom, with a man asleep on the bed and the wardrobe ajar', chapters: [3] },
   fist: { file: 'fist', label: 'a closed hand, and a cuff with an empty buttonhole', chapters: [3] },
   openHand: { file: 'open-hand', label: 'an open hand with nothing in it', chapters: [3] },
+  records: { file: 'record-room', label: 'a room with a table and four chairs. Shadows sit in three of them, N stands to the left, and the fourth chair is empty', chapters: [4] },
+  recordsAfter: { file: 'record-room-after', label: 'the room with the table and the empty chair. N has moved back towards the wall', chapters: [4] },
+  record: { file: 'sheet', label: 'a sheet of paper with four numbered lines, the last one blank', chapters: [4] },
+  fourthChair: { file: 'chair', label: 'an empty wooden chair, with a hollow in the dust on its seat', chapters: [4] },
+  drawer: { file: 'drawer', label: 'a closed drawer with a dark metal handle', chapters: [4] },
+  drawerOpen: { file: 'drawer-open', label: 'the drawer pulled open, with a labelled file inside', chapters: [4] },
+  log: { file: 'sheet', label: 'the first page of the file, a list of things you have done', chapters: [4] },
+  figureRoom: { file: 'n-room', label: 'N in his dark coat, with the table and the empty chair behind him', chapters: [4] },
+  workroom: { file: 'workroom', label: 'the mirror, and in it a dark desk with papers and an open notebook', chapters: [4] },
+  workroomLit: { file: 'workroom-lit', label: 'the mirror, and in it a desk with its lamp switched on', chapters: [4] },
 };
 type Box = [left: number, top: number, width: number, height: number];
 const ROOM: Record<string, Box> = {
@@ -37,6 +49,9 @@ const ROOM: Record<string, Box> = {
 const CORRIDOR: Record<string, Box> = { corridorDoor: [225, 75, 225, 880], envelope: [505, 850, 190, 100], floor: [860, 690, 240, 230] };
 const NEAR_DOOR: Record<string, Box> = { corridorDoor: [604, 180, 340, 480], doorframe: [946, 470, 110, 110], hand: [680, 765, 170, 110] };
 const SLEEPER: Record<string, Box> = { sleeper: [680, 515, 330, 235], sleeperHand: [525, 755, 145, 115] };
+const RECORDS: Record<string, Box> = {
+  table: [500, 575, 540, 125], record: [704, 602, 126, 72], chair: [1052, 462, 200, 340], drawer: [664, 706, 194, 70], log: [664, 706, 194, 70], mirror: [1008, 172, 144, 252],
+};
 /** Where each thing sits in the 1536 × 1024 drawing. */
 const SPOTS: Record<number, Partial<Record<View, Record<string, Box>>>> = {
   1: { room: ROOM, door: { door: [578, 160, 386, 645] } },
@@ -49,9 +64,10 @@ const SPOTS: Record<number, Partial<Record<View, Record<string, Box>>>> = {
     nearDoor: NEAR_DOOR, underDoor: NEAR_DOOR,
     sleeperFar: SLEEPER, sleeperNear: { ...SLEEPER, roomWardrobe: [95, 45, 360, 760] }, sleeperAjar: { ...SLEEPER, roomWardrobe: [95, 45, 360, 760] },
   },
+  4: { records: { ...RECORDS, n: [216, 276, 200, 580] }, recordsAfter: { ...RECORDS, n: [222, 268, 166, 480] }, drawerOpen: { log: [486, 340, 564, 214] } },
 };
 /** Close-ups have no spots, so a narrow screen turns to the part that matters. */
-const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calendar: 740, mirrorHeld: 768, mirrorBack: 768, mirrorHand: 768, figure: 790, sleeperAjar: 420, fist: 640, openHand: 700 };
+const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calendar: 740, mirrorHeld: 768, mirrorBack: 768, mirrorHand: 768, figure: 790, sleeperAjar: 420, fist: 640, openHand: 700, figureRoom: 790, record: 740, log: 610, recordsAfter: 742 };
 /** October 2012 as it was copied: every date one square too late. */
 const COPIED_MONTH = Array.from({ length: 31 }, (_, i) => ({ day: i + 1, column: (i + 1) % 7, row: Math.floor((i + 1) / 7) }));
 const DROPS = Array.from({ length: 26 }, (_, i) => ({ x: 1318 + ((i * 83) % 216), delay: -((i * 37) % 100) / 60, length: 34 + ((i * 29) % 48) }));
@@ -124,6 +140,7 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
           </g>
         </svg>}
         {chapter === 3 && <CorridorMarks view={view} flags={flags} clue={clue} />}
+        {chapter === 4 && <RecordMarks view={view} flags={flags} log={state ? playerLog(story, state) : []} noted={flags.includes('logFound')} />}
         {chapter === 2 && (
           <svg className="marks closeup" viewBox="0 0 1536 1024" aria-hidden="true">
             <defs>
@@ -191,6 +208,28 @@ function CorridorMarks({ view, flags, clue }: { view: View; flags: string[]; clu
       </g>
       <g className={on('envelope')} filter="url(#scratch)"><text x="768" y="512" fontSize="92" textAnchor="middle" transform="rotate(-2.4 768 492)">LET HER FINISH.</text></g>
       <g className={on('envelopeBack')} filter="url(#scratch)">{clue('C21') && <text x="768" y="660" fontSize="58" textAnchor="middle" transform="rotate(3.1 768 490)">I waited until Ma came.</text>}</g>
+    </svg>
+  );
+}
+
+/** What is written in the record room: the list, the label on the file, and the file itself. */
+function RecordMarks({ view, flags, log, noted }: { view: View; flags: string[]; log: string[]; noted: boolean }) {
+  const on = (...views: View[]) => (views.includes(view) ? 'shown' : '');
+  return (
+    <svg className="marks closeup" viewBox="0 0 1536 1024" aria-hidden="true">
+      <defs>
+        <filter id="scratch4" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="4" /></filter>
+      </defs>
+      <g className={on('records', 'recordsAfter')} filter="url(#scratch4)">{flags.includes('fourthSpoke') && <path d="M922 618 978 616 1006 662 938 666Z" />}</g>
+      <g className={on('record')} filter="url(#scratch4)" transform="translate(300 170) rotate(1.6)">
+        {['1. GALIB', '2. N', '3. THE CHILD', '4.'].map((entry, i) => <text key={entry} x="150" y={130 + i * 110} fontSize="76">{entry}</text>)}
+        {noted && <text x="260" y="545" fontSize="44">WITNESS — UNASSIGNED</text>}
+      </g>
+      <g className={on('drawerOpen')} filter="url(#scratch4)"><text x="768" y="478" fontSize="58" textAnchor="middle" transform="rotate(-.6 768 470)">PLAYER.log</text></g>
+      <g className={on('log')} filter="url(#scratch4)" transform="translate(300 170) rotate(1.6)">
+        <text x="50" y="60" fontSize="46">SESSION NOTES:</text>
+        {log.map((entry, i) => <text key={entry} x="50" y={112 + i * Math.min(46, 500 / log.length)} fontSize={Math.min(38, 430 / log.length)}>{entry}</text>)}
+      </g>
     </svg>
   );
 }

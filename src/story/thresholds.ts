@@ -1,10 +1,10 @@
 import type { Condition, EventDef, VarName } from '../engine/types';
 
 /** One quiet line, once, when something the player never sees has built up. `turns` keeps them from arriving together. */
-const threshold = (name: VarName, value: number, turns: number, text: string): EventDef => ({
+const threshold = (name: VarName, value: number, turns: number, text: string, by: 'narrator' | 'n' = 'narrator'): EventDef => ({
   id: `threshold.${name}.${value}`,
   when: { all: [{ atLeast: [name, value] }, { turns }] satisfies Condition[] },
-  response: { id: `threshold.${name}.${value}`, lines: [{ by: 'narrator', text }] },
+  response: { id: `threshold.${name}.${value}`, lines: [{ by, text }] },
 });
 
 export const chapter3Thresholds: EventDef[] = [
@@ -15,4 +15,15 @@ export const chapter3Thresholds: EventDef[] = [
   threshold('identityDrift', 2, 4, 'The name is familiar in both places.'),
   threshold('memoryDebt', 2, 5, 'Something is missing from the sentence.'),
   threshold('identityDrift', 4, 6, 'You cannot tell which image came first.'),
+];
+
+export const chapter4Thresholds: EventDef[] = [
+  // Anything from chapter 3 that builds up only now. What the child does belongs to her chapter.
+  ...chapter3Thresholds.filter((event) => !event.id.includes('childTrust')),
+  threshold('fourthPresence', 2, 1, 'The empty place is no longer easy to overlook.'),
+  threshold('playerAwareness', 2, 2, 'The record has noticed who is reading it.'),
+  threshold('nTrust', 4, 3, 'I can tell you what I remember. I won’t ask you to call it proof.', 'n'),
+  threshold('observationPressure', 4, 4, 'The rooms seem to wait for you to enter.'),
+  threshold('identityDrift', 6, 5, 'The difference is becoming difficult to hold.'),
+  threshold('contradictionIndex', 6, 6, 'Two accounts can disagree without either becoming a memory.'),
 ];

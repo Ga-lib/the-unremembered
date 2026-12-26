@@ -1,6 +1,6 @@
 import type { GameState, HistoryEntry, Line, Response, Story } from '../engine/types';
 
-function findResponse(story: Story, entry: HistoryEntry): Response | undefined {
+export function findResponse(story: Story, entry: HistoryEntry): Response | undefined {
   const scene = story.scenes[entry.sceneId];
   return scene && [
     ...scene.objects.flatMap((o) => o.look), ...scene.actions.flatMap((a) => a.responses), ...scene.events.map((e) => e.response),
@@ -19,7 +19,8 @@ export function linesFromHistory(story: Story, state: GameState): Line[] {
 export type View =
   | 'room' | 'door' | 'noDoor' | 'doorOpen' | 'photo' | 'photoBack' | 'calendar' | 'mirrorHeld' | 'mirrorBack' | 'mirrorHand'
   | 'corridor' | 'corridorOpen' | 'corridorTwo' | 'nearDoor' | 'underDoor' | 'envelope' | 'envelopeBack' | 'figure'
-  | 'sleeperFar' | 'sleeperNear' | 'sleeperAjar' | 'fist' | 'openHand';
+  | 'sleeperFar' | 'sleeperNear' | 'sleeperAjar' | 'fist' | 'openHand'
+  | 'records' | 'recordsAfter' | 'record' | 'fourthChair' | 'drawer' | 'drawerOpen' | 'log' | 'figureRoom' | 'workroom' | 'workroomLit';
 
 /** The last thing the player did in this scene. */
 export const lastResult = (state: GameState): string =>
@@ -50,6 +51,28 @@ function facingCorridor(state: GameState): View {
   }
 }
 
+/** Chapter 4: the record room. */
+function facingRecords(state: GameState): View {
+  const has = (flag: string) => state.flags.includes(flag);
+  if (state.chapterEnded) return 'workroomLit';
+  const room = has('nBackedAway') ? 'recordsAfter' : 'records';
+  if (state.turnsInScene === 0) return room;
+  const since = state.history.slice(state.history.findLastIndex((h) => h.kind !== 'event' && h.result !== null)).map((h) => h.result);
+  if (since.includes('event.fourthSpeaks')) return 'recordsAfter';
+
+  const last = lastResult(state);
+  switch (last.split('.')[0]) {
+    case 'record': return 'record';
+    case 'chair': return last === 'chair.sat' ? room : 'fourthChair';
+    case 'fourth': return last === 'fourth.recorded' ? 'drawerOpen' : 'fourthChair';
+    case 'drawer': return last === 'drawer.first' ? 'drawer' : 'drawerOpen';
+    case 'log': return last !== 'log.refused' && has('playerLogRead') ? 'log' : 'drawerOpen';
+    case 'n': return 'figureRoom';
+    case 'mirror': return last === 'mirror.changed' ? 'workroomLit' : 'workroom';
+    default: return room;
+  }
+}
+
 /** Which drawing is on the page. It follows whatever the player did last. */
 export function facing(state: GameState): View {
   const last = lastResult(state);
@@ -58,6 +81,7 @@ export function facing(state: GameState): View {
     return last !== 'turn.again' && /^(door|turn|leave)\./.test(last) ? 'door' : 'room';
   }
   if (state.chapter === 3) return facingCorridor(state);
+  if (state.chapter === 4) return facingRecords(state);
   if (last.startsWith('door.')) return state.flags.includes('doorOpen') || state.chapterEnded ? 'doorOpen' : 'door';
   if (last.startsWith('photoBack.')) return 'photoBack';
   if (last.startsWith('photo.')) return 'photo';
