@@ -28,7 +28,7 @@ const APP_NAME = 'the-unremembered';
 const DATABASE_NAME = 'the-unremembered';
 const STORE_NAME = 'saves';
 const STORAGE_PREFIX = 'the-unremembered:save:';
-const MAX_IMPORT_SIZE = 1024 * 1024;
+export const MAX_IMPORT_SIZE = 1024 * 1024;
 
 const SPEAKERS: readonly Speaker[] = [
   'narrator',

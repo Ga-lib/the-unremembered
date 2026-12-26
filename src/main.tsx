@@ -7,5 +7,7 @@ import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './ui/App';
+import { prepareOffline } from './ui/offline';
 
+void prepareOffline();
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

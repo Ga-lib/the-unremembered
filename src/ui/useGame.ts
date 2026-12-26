@@ -3,6 +3,7 @@ import { answerMemory, newGame, nextChapter, takeTurn, type TurnInput } from '..
 import { createSaveStore } from '../engine/saves';
 import type { GameState, Line, Suggestion } from '../engine/types';
 import { story } from '../story';
+import { fits } from '../story/fits';
 import { linesFromHistory } from '../story/lines';
 
 type Saved = { status: 'loading' | 'empty' | 'damaged' } | { status: 'ok'; state: GameState };
@@ -20,7 +21,7 @@ export function useGame() {
     void store.load('auto').then((result) => {
       if (!current) return;
       if (result.status !== 'ok') setSaved({ status: result.status });
-      else setSaved(story.scenes[result.file.state.sceneId] ? { status: 'ok', state: result.file.state } : { status: 'damaged' });
+      else setSaved(fits(result.file.state) ? { status: 'ok', state: result.file.state } : { status: 'damaged' });
     });
     return () => { current = false; };
   }, [store]);
@@ -38,11 +39,19 @@ export function useGame() {
     keep(fresh);
   }, [keep, store]);
 
-  const resume = useCallback(() => {
-    if (saved.status !== 'ok') return;
-    setPage({ lines: linesFromHistory(story, saved.state), notUnderstood: null, suggestions: [], newClues: [] });
-    setState(saved.state);
-  }, [saved]);
+  const show = useCallback((next: GameState) => {
+    setPage({ lines: linesFromHistory(story, next), notUnderstood: null, suggestions: [], newClues: [] });
+    setState(next);
+  }, []);
+  const resume = useCallback(() => { if (saved.status === 'ok') show(saved.state); }, [saved, show]);
+
+  /** Puts a game from a slot in place of the current one. */
+  const load = useCallback(async (next: GameState) => {
+    // The store never writes over a save it cannot read, so that one has to be cleared first.
+    if (saved.status === 'damaged') { try { await store.remove('auto'); } catch { setSaveFailed(true); } }
+    show(next);
+    keep(next);
+  }, [keep, saved, show, store]);
 
   const act = useCallback((input: TurnInput) => {
     if (!state) return;
@@ -66,5 +75,5 @@ export function useGame() {
     keep(next);
   }, [keep, state]);
 
-  return { state, page, saved, saveFailed, begin, resume, act, remember, advance, quit: () => setState(null) };
+  return { store, state, page, saved, saveFailed, begin, resume, load, act, remember, advance, quit: () => setState(null) };
 }

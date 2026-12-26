@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { story } from '../story';
 import { facing } from '../story/lines';
 import { ChapterEnd } from './ChapterEnd';
+import { Credits } from './Credits';
 import { Journal } from './Journal';
+import { SavesPanel } from './SavesPanel';
 import { Scene } from './Scene';
 import { SettingsPanel } from './SettingsPanel';
 import { StoryPage } from './StoryPage';
 import { Title } from './Title';
+import { useOffline } from './offline';
 import { useSettings } from './settings';
 import { buzz, ring, scratch, setRain, setSoundOn, startSound } from './sound';
 import { useGame } from './useGame';
@@ -14,7 +17,8 @@ import { useGame } from './useGame';
 export function App() {
   const game = useGame();
   const [settings, change] = useSettings();
-  const [open, setOpen] = useState<'journal' | 'settings' | null>(null);
+  const offline = useOffline();
+  const [open, setOpen] = useState<'journal' | 'saves' | 'settings' | 'credits' | null>(null);
   const { state, page } = game;
   const lastEvents = useRef(0);
 
@@ -31,10 +35,10 @@ export function App() {
     if (fresh.includes('event.memoryKept')) scratch(5);
   }, [state]);
 
-  const wake = (go: () => void) => () => {
+  const wake = (go: () => void, from = game.saved.status === 'ok' ? game.saved.state : null) => () => {
     startSound();
     setSoundOn(settings.sound);
-    lastEvents.current = game.saved.status === 'ok' ? game.saved.state.history.length : 0;
+    lastEvents.current = from?.history.length ?? 0;
     go();
   };
 
@@ -45,11 +49,12 @@ export function App() {
       <Scene scene={scene} state={state} view={view} still={settings.motion === 'reduced'} onLook={(id) => game.act({ kind: 'object', id })} />
       <main className="paper">
         {!state || !scene ? (
-          <Title saved={game.saved} onBegin={wake(() => void game.begin())} onContinue={wake(game.resume)} onSettings={() => setOpen('settings')} />
+          <Title saved={game.saved} onBegin={wake(() => void game.begin())} onContinue={wake(game.resume)} onOpen={setOpen} offline={offline} />
         ) : (
           <>
             <nav className="tabs" aria-label="Game">
               <button type="button" onClick={() => setOpen('journal')}>Journal</button>
+              <button type="button" onClick={() => setOpen('saves')}>Saved games</button>
               <button type="button" onClick={() => setOpen('settings')}>Settings</button>
             </nav>
             {game.saveFailed && <p className="notice" role="alert">This browser isn’t letting the game save. You can keep playing, but your progress will be lost when you close it.</p>}
@@ -60,7 +65,12 @@ export function App() {
         )}
       </main>
       {open === 'journal' && state && <Journal state={state} onClose={() => setOpen(null)} />}
-      {open === 'settings' && <SettingsPanel settings={settings} onChange={change} onClose={() => setOpen(null)} onQuit={state ? () => { setOpen(null); game.quit(); } : undefined} />}
+      {open === 'saves' && (
+        <SavesPanel store={game.store} current={state ?? (game.saved.status === 'ok' ? game.saved.state : null)} onClose={() => setOpen(null)}
+          onLoad={(next) => { setOpen(null); wake(() => void game.load(next), next)(); }} />
+      )}
+      {open === 'credits' && <Credits onClose={() => setOpen(null)} />}
+      {open === 'settings' && <SettingsPanel offline={offline} settings={settings} onChange={change} onClose={() => setOpen(null)} onQuit={state ? () => { setOpen(null); game.quit(); } : undefined} />}
     </div>
   );
 }

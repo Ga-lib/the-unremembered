@@ -42,7 +42,7 @@ button:disabled { cursor: default; opacity: .55; }
 }
 
 .tabs { display: flex; justify-content: flex-end; gap: 1.25rem; font-size: 1rem; }
-.tabs button, .choices button, .stack button, .row button, .sheet header button, .sections button, .ruled button, .sheet p > button {
+.tabs button, .choices button, .stack button, .row button, .sheet header button, .sections button, .ruled button, .sheet p > button, .title p > button {
   min-height: 2.75rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; text-decoration-color: var(--lead);
 }
 button:not(:disabled):hover { text-decoration-thickness: 2px !important; text-decoration-color: var(--ink) !important; }
@@ -131,7 +131,7 @@ textarea:focus-visible { outline-offset: 0; }
 .sheet { width: min(44rem, 100%); max-width: 100%; height: 100dvh; max-height: none; margin: 0 0 0 auto; border: 0; padding: 0; color: inherit; background: url('/art/grain.webp') repeat, var(--paper); background-blend-mode: soft-light; }
 .sheet::backdrop { background: rgb(8 8 8 / .72); }
 .sheet-body { min-height: 100%; padding: 1rem max(1.25rem, env(safe-area-inset-right)) 2rem max(1.25rem, env(safe-area-inset-left)); }
-.sheet header { display: flex; justify-content: space-between; align-items: center; }
+.sheet header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; }
 .sheet h2 { font: 400 2.3rem/1.2 var(--hand); }
 .sections { display: flex; flex-wrap: wrap; column-gap: 1.25rem; border-bottom: 1px solid var(--lead); margin-bottom: 1.25rem; }
 .sections [aria-current] { font-weight: 700; text-decoration-thickness: 3px; text-decoration-color: var(--ink); }
@@ -144,6 +144,15 @@ textarea:focus-visible { outline-offset: 0; }
 .entries dl { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-size: .9375rem; color: var(--lead); }
 .entries dl div { display: flex; gap: .35em; }
 .entries dt::after { content: ':'; }
+fieldset, .sheet section { margin-bottom: 1rem; }
+.sheet h3 { font-size: 1.0625em; }
+.slots { list-style: none; margin-block: 1.25rem; }
+.slots li { border-top: 1px solid var(--lead); padding-block: .75rem .25rem; }
+.credits > * + * { margin-top: .5rem; }
+.credits h3 { margin-top: 1.5rem; }
+.credits ul { padding-left: 1.1em; }
+.credits p, .sheet-body > p { max-width: 34em; }
+.credits a { display: inline-block; padding-block: .6rem; color: inherit; text-underline-offset: .28em; }
 fieldset { border: 0; margin: 0 0 1rem; padding: 0; }
 legend { font-weight: 700; padding: 0; }
 fieldset label { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
