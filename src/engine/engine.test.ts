@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { story } from '../story';
+import { ENDINGS, endingOf } from '../story/endings';
 import { facing, linesFromHistory } from '../story/lines';
 import { playerLog } from '../story/playerLog';
-import { answerMemory, availableActions, offeredActions, holds, newGame, nextChapter, takeTurn, visibleObjects } from './engine';
+import { answerMemory, availableActions, offeredActions, holds, newGame, nextChapter, takeTurn, offeredObjects } from './engine';
 import { normalize, parse } from './parser';
 import type { GameState, Story, TurnResult } from './types';
 
@@ -420,8 +421,114 @@ describe('chapter 4', () => {
   });
 });
 
-describe('the whole story so far', () => {
+describe('chapter 5', () => {
+  /** `@id` does an action; anything else is looked at. */
+  const act = (steps: string[], from: GameState): GameState => steps.reduce((state, step) => {
+    const result = takeTurn(story, state, step.startsWith('@') ? { kind: 'action', id: step.slice(1) } : { kind: 'object', id: step });
+    expect(result.understood, `"${step}" was not possible`).toBe(true);
+    return result.state;
+  }, from);
+  type Choices = { first: 'turn' | 'wait'; memory: string | null; two: string[]; three: string[]; four: string[] };
+  const upTo5 = ({ first, memory, two, three, four }: Choices) => {
+    let state = act(first === 'turn' ? ['phone', '@turnAround'] : ['phone', '@wait'], newGame(story));
+    for (const step of ['mirror', 'wall', 'phone', 'bed', 'window', 'mirror', 'phone', 'bed']) if (!state.asking) state = act([step], state);
+    expect(state.asking).toBe('memory');
+    state = act(['door'], answerMemory(story, state, memory).state);
+    if (first === 'wait') state = act(['wall', '@turnAgain'].filter((s) => s === 'wall' || availableActions(story, state).some((a) => a.id === 'turnAgain')), state);
+    state = act(['@openDoor'], state);
+    expect(state.chapterEnded, 'chapter 1').toBe(true);
+    state = act(two, nextChapter(story, state)!);
+    expect(state.chapterEnded, 'chapter 2').toBe(true);
+    state = act(three, nextChapter(story, state)!);
+    expect(state.chapterEnded, 'chapter 3').toBe(true);
+    state = act(four, nextChapter(story, state)!);
+    expect(state.chapterEnded, 'chapter 4').toBe(true);
+    return nextChapter(story, state)!;
+  };
+  const reflection = ['wardrobe', 'mirror', '@takePhoto', 'photoBack', 'calendar', '@letRing', '@playRecording', '@rejectClaim', '@openDoor'];
+  const taken = ['wardrobe', '@takePhoto', 'photoBack', 'mirror', '@answerCall', '@askHim', 'mirror', '@acceptClaim', '@openDoor'];
+  const three = (child: string[], n: string, room: string) => [...child, '@openEnvelope', 'envelopeBack', 'floor', n, 'sleeper', room, '@leave'];
+  const finish = ['@listenChild', '@waitChild'];
+  const early = ['@listenChild', '@answerChild'];
+  const four = (log: string, seat: string, ...rest: string[]) => ['record', 'chair', 'drawer', log, 'table', ...rest, seat, 'mirror', '@stepThrough'];
+  const decide = ['notebook', 'topDrawer', 'drawing', 'drawing', 'desk', 'desk', 'desk', 'file', 'desk'];
+
+  const careful: Choices = { first: 'wait', memory: 'rain', two: reflection, three: three(finish, '@trustN', '@watchThreshold'), four: four('@readLog', '@leaveChair', '@trustWarning') };
+  const paths: [string, Choices, string][] = [
+    ['endingReconciledRecord', careful, '@preserveFile'],
+    ['endingOpenRecord', { first: 'turn', memory: null, two: taken, three: three(early, '@challengeN', '@enterRoom'), four: four('@readLog', '@sitChair', '@challengeFourth') }, '@investigate'],
+    ['endingUnchosenDoor', { ...careful, four: four('@refuseLog', '@leaveChair', '@trustWarning') }, '@showFileToN'],
+    ['endingSealedMemory', { first: 'turn', memory: null, two: reflection, three: three(early, '@challengeN', '@watchThreshold'), four: four('@refuseLog', '@leaveChair', '@challengeFourth') }, '@hideFile'],
+    ['endingRefusal', { first: 'turn', memory: 'rain', two: taken, three: three(finish, '@challengeN', '@enterRoom'), four: four('@refuseLog', '@sitChair', '@challengeFourth') }, '@destroyCopy'],
+    ['endingUnfinishedPage', { first: 'turn', memory: 'rain', two: reflection, three: three(finish, '@challengeN', '@watchThreshold'), four: four('@refuseLog', '@sitChair', '@challengeFourth') }, '@ignoreFile'],
+  ];
+
+  it.each(paths)('reaches %s by the path in the script', (flag, choices, last) => {
+    const deciding = act(decide, upTo5(choices));
+    expect(deciding.flags).toContain('deciding');
+    expect(facing(deciding)).toBe('deskFinal');
+    const state = act([last], deciding);
+    expect(state.chapterEnded).toBe(true);
+    expect(endingOf(state)?.flag).toBe(flag);
+    expect(ENDINGS.filter((e) => state.flags.includes(e.flag))).toHaveLength(1);
+    expect(facing(state)).toBe(endingOf(state)!.view);
+    expect(linesFromHistory(story, state).map((l) => l.text)).toContain('The room becomes quiet. The phone still reads 03:17. You no longer mistake that for proof.');
+    expect(nextChapter(story, state)).toBeNull();
+  });
+
+  it('falls back to the unfinished page when a choice has not been earned', () => {
+    const [, hurried] = paths[5];
+    for (const last of ['@preserveFile', '@showFileToN', '@hideFile']) {
+      expect(endingOf(act([...decide, last], upTo5(hurried)))?.flag, last).toBe('endingUnfinishedPage');
+    }
+  });
+
+  it('offers the six decisions together, only at the end, and takes one', () => {
+    const six = ['investigate', 'hideFile', 'destroyCopy', 'showFileToN', 'ignoreFile', 'preserveFile'];
+    const start = upTo5(careful);
+    const ready = act(decide.slice(0, -1), start);
+    for (const state of [start, ready]) expect(availableActions(story, state).filter((a) => six.includes(a.id))).toEqual([]);
+    const deciding = act(['desk'], ready);
+    expect(offeredActions(story, deciding).map((a) => a.id)).toEqual(expect.arrayContaining(six));
+    for (const [text, id] of [
+      ['open the fourth file', 'investigate'], ['hide the file in the drawer', 'hideFile'], ['tear up the copy', 'destroyCopy'],
+      ['give the file to N', 'showFileToN'], ['leave the file alone', 'ignoreFile'], ['put the file beside the page', 'preserveFile'],
+      ['I hide it', 'hideFile'], ['destroy the copy', 'destroyCopy'], ['show N the file', 'showFileToN'],
+    ]) expect(read(text, deciding), text).toEqual({ kind: 'action', actionId: id });
+  });
+
+  it('gives the sources and the drawing by their second routes', () => {
+    expect(clues(act(['lowerDrawer'], upTo5(careful)))).toContain('C32');
+    const { state } = play(['notebook', 'where did the child’s words come from'], upTo5(careful));
+    expect(clues(state)).toContain('C35');
+  });
+
+  it('brings N in, then the file, then the decision, one turn at a time', () => {
+    let state = act(['notebook'], upTo5(careful));
+    expect(state.flags).toContain('authorSpoke');
+    expect(facing(state)).toBe('author');
+    const order = ['nHere', 'fileReady', 'deciding'];
+    let before = 0;
+    for (const step of decide.slice(1)) {
+      state = act([step], state);
+      const now = order.filter((flag) => state.flags.includes(flag)).length;
+      expect(now - before).toBeLessThanOrEqual(1);
+      before = now;
+    }
+    expect(before).toBe(3);
+  });
+
+  it('can show every clue it counts and settles only what it can', () => {
+    const state = act(['notebook', 'notebook', 'notebook', 'notebook', 'topDrawer', 'drawing', 'drawing', 'page', '@askPromise', 'desk', 'desk', 'file', 'desk'], upTo5(careful));
+    expect(clues(state)).toEqual(expect.arrayContaining([...story.chapters[4].clues, 'X10', 'X11', 'X12', 'X13', 'X14'].filter((c) => c !== 'X13' || clues(state).includes('C30'))));
+    expect(state.openQuestions).toContain('Q09');
+    expect(state.resolvedQuestions).toEqual(expect.arrayContaining(['Q01', 'Q12', 'Q13']));
+  });
+});
+
+describe('the whole story', () => {
   it('cannot get stuck: a player who only taps things always reaches the end', () => {
+    const reached = new Set<string>();
     // A small repeatable generator, so a failure can be replayed from its seed.
     for (let seed = 1; seed <= 300; seed++) {
       let value = seed;
@@ -438,7 +545,7 @@ describe('the whole story so far', () => {
         }
         if (state.asking) { state = answerMemory(story, state, pick(2) ? 'x' : null).state; continue; }
         const choices = [
-          ...visibleObjects(story, state).map((o) => ({ kind: 'object' as const, id: o.id })),
+          ...offeredObjects(story, state).map((o) => ({ kind: 'object' as const, id: o.id })),
           ...offeredActions(story, state).map((a) => ({ kind: 'action' as const, id: a.id })),
         ];
         const result = takeTurn(story, state, choices[pick(choices.length)]);
@@ -446,7 +553,9 @@ describe('the whole story so far', () => {
         state = result.state;
       }
       expect(state, `seed ${seed}`).toMatchObject({ chapter: story.chapters.length, chapterEnded: true });
+      reached.add(endingOf(state)!.title);
     }
+    expect(reached.size).toBeGreaterThanOrEqual(4);
   });
 
   it.each(Object.values(story.scenes))('refers only to things that exist in $id', (scene) => {

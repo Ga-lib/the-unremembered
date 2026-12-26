@@ -41,6 +41,10 @@ export function newGame(story: Story): GameState {
 export const visibleObjects = (story: Story, state: GameState): ObjectDef[] =>
   story.scenes[state.sceneId].objects.filter((o) => holds(o.when, state));
 
+/** The objects listed as choices. */
+export const offeredObjects = (story: Story, state: GameState): ObjectDef[] =>
+  visibleObjects(story, state).filter((o) => holds(o.suggest, state));
+
 export const availableActions = (story: Story, state: GameState): ActionDef[] =>
   story.scenes[state.sceneId].actions.filter((a) => holds(a.when, state));
 
