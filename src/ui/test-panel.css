@@ -1,0 +1,14 @@
+/* Development only. Loaded by TestPanel, so it is not part of the published game. */
+.test-toggle, .test-panel { position: fixed; z-index: 10; top: .5rem; left: .5rem; background: #fff; color: #000; border: 1px solid #000; font: .8125rem/1.45 ui-monospace, Consolas, monospace; }
+.test-toggle { padding: .25rem .6rem; min-height: 0; }
+.test-panel { width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; padding: .5rem .75rem; overflow-wrap: anywhere; }
+.test-panel :is(h2, h3, p, button, summary, th, td, li, dt, dd) { font: inherit; margin: 0; }
+.test-panel header { display: flex; justify-content: space-between; align-items: center; }
+.test-panel :is(h2, h3, dt, summary) { font-weight: 700; }
+.test-panel details { border-top: 1px solid #999; padding-block: .35rem; }
+.test-panel summary { cursor: pointer; }
+.test-panel table { width: 100%; border-collapse: collapse; }
+.test-panel th { text-align: left; }
+.test-panel td { text-align: right; font-variant-numeric: tabular-nums; }
+.test-panel :is(ul, ol) { list-style: none; padding: 0; margin: 0; }
+.test-panel dd { padding-left: 1rem; }

@@ -84,7 +84,9 @@ describe('playing chapter 1', () => {
     await press('Settings');
     await press('Save and go to the title');
     await press('New game');
+    expect(document.activeElement?.textContent).toBe('Cancel');
     await press('Cancel');
+    expect(document.activeElement?.textContent).toBe('New game');
     await press('Continue');
     expect(await screen.findByText('Don’t turn around.')).toBeTruthy();
   });

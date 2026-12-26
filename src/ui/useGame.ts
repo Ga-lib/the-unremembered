@@ -29,7 +29,8 @@ export function useGame() {
   const keep = useCallback((next: GameState) => {
     setState(next);
     setSaved({ status: 'ok', state: next });
-    store.save('auto', next).then(() => setSaveFailed(false), () => setSaveFailed(true));
+    // With all storage blocked the store keeps saves in memory only, which is lost when the page closes.
+    store.save('auto', next).then(() => store.kind()).then((kind) => setSaveFailed(kind === 'memory'), () => setSaveFailed(true));
   }, [store]);
 
   const begin = useCallback(async () => {

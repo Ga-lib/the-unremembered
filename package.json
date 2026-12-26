@@ -8,7 +8,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:offline": "node scripts/check-offline.mjs",
+    "check:live": "node scripts/check-live.mjs"
   },
   "dependencies": {
     "@fontsource/averia-serif-libre": "^6.0.0",

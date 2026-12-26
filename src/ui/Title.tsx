@@ -8,6 +8,7 @@ interface Props { saved: Saved; onBegin: () => void; onContinue: () => void; onO
 
 export function Title({ saved, onBegin, onContinue, onOpen, offline }: Props) {
   const [confirming, setConfirming] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const hasSave = saved.status === 'ok' || saved.status === 'damaged';
   return (
     <div className="title">
@@ -19,13 +20,13 @@ export function Title({ saved, onBegin, onContinue, onOpen, offline }: Props) {
           <p>Starting a new game erases your current one. To keep it, cancel and save it in a slot first.</p>
           <div className="row">
             <button type="button" className="main" onClick={onBegin}>Erase it and start again</button>
-            <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
+            <button type="button" autoFocus onClick={() => { setConfirming(false); setCancelled(true); }}>Cancel</button>
           </div>
         </div>
       ) : (
         <div className="stack">
           {saved.status === 'ok' && <button type="button" className="main" onClick={onContinue}>{endingOf(saved.state) ? 'Read again' : 'Continue'}</button>}
-          <button type="button" className={saved.status === 'ok' ? '' : 'main'} disabled={saved.status === 'loading'} onClick={() => (hasSave ? setConfirming(true) : onBegin())}>New game</button>
+          <button type="button" autoFocus={cancelled} className={saved.status === 'ok' ? '' : 'main'} disabled={saved.status === 'loading'} onClick={() => (hasSave ? setConfirming(true) : onBegin())}>New game</button>
           <button type="button" onClick={() => onOpen('saves')}>Saved games</button>
           <button type="button" onClick={() => onOpen('settings')}>Settings</button>
           <button type="button" onClick={() => onOpen('credits')}>Credits</button>

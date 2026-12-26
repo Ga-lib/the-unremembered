@@ -12,6 +12,11 @@ for (const needed of ['index.html', 'manifest.webmanifest', 'icons/icon-192.png'
   if (!files.includes(needed)) throw new Error(`The build is missing ${needed}`);
 }
 
+// The testing panel shows everything the story hides, so a build that contains it must never be published.
+for (const file of files.filter((name) => /\.(js|css|html)$/.test(name))) {
+  if (/Testing panel|test-panel/.test(readFileSync(`dist/${file}`, 'utf8'))) throw new Error(`The testing panel is in ${file}`);
+}
+
 const source = readFileSync('scripts/sw.js', 'utf8');
 const hash = createHash('sha256').update(source);
 for (const file of files) hash.update(file).update(readFileSync(`dist/${file}`));

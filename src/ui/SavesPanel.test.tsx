@@ -127,8 +127,29 @@ describe('saved games', () => {
     await waitFor(async () => expect((await createSaveStore().load('auto')).status).toBe('ok'));
   });
 
+  it('says so when the browser will not keep anything', async () => {
+    const real = globalThis.indexedDB;
+    globalThis.indexedDB = { open: () => { throw new Error('blocked'); } } as unknown as IDBFactory;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    try {
+      render(<App />);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'New game' })).toHaveProperty('disabled', false));
+      await press('New game');
+      expect((await screen.findByRole('alert')).textContent).toMatch(/progress will be lost/);
+      await press('Saved games');
+      await press('Save in slot 1');
+      await says(/Saved in slot 1\. This browser will lose it/);
+    } finally {
+      full.mockRestore();
+      globalThis.indexedDB = real;
+    }
+  });
+
   it('shows the credits', async () => {
     render(<App />);
+    await press('Credits');
+    await press('Close');
+    expect(document.activeElement?.textContent).toBe('Credits');
     await press('Credits');
     expect(screen.getByText(/Kimberly Geswein/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Read the full licences' }).getAttribute('href')).toMatch(/licences\.txt$/);

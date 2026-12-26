@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { story } from '../story';
 import { facing } from '../story/lines';
 import { ChapterEnd } from './ChapterEnd';
@@ -13,6 +13,9 @@ import { useOffline } from './offline';
 import { useSettings } from './settings';
 import { buzz, ring, scratch, setRain, setSoundOn, startSound } from './sound';
 import { useGame } from './useGame';
+
+// The build removes this, file and all, from the published game. scripts/build-sw.mjs checks that it has.
+const TestPanel = import.meta.env.DEV && import.meta.env.MODE !== 'test' ? lazy(() => import('./TestPanel')) : null;
 
 export function App() {
   const game = useGame();
@@ -64,6 +67,7 @@ export function App() {
           </>
         )}
       </main>
+      {TestPanel && <Suspense><TestPanel state={state} /></Suspense>}
       {open === 'journal' && state && <Journal state={state} onClose={() => setOpen(null)} />}
       {open === 'saves' && (
         <SavesPanel store={game.store} current={state ?? (game.saved.status === 'ok' ? game.saved.state : null)} onClose={() => setOpen(null)}

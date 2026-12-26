@@ -60,7 +60,7 @@ export function SavesPanel({ store, current, onLoad, onClose }: Props) {
     setQuestion(null);
     try {
       await work();
-      setMessage(done);
+      setMessage(await store.kind() === 'memory' ? `${done} This browser will lose it when you close the game, so back it up to a file.` : done);
     } catch {
       setMessage('This browser wouldn’t store that. Free some space, or leave private browsing, and try again.');
     }

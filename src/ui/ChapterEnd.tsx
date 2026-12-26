@@ -58,7 +58,8 @@ export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) 
   const found = state.discoveredClues.filter((c) => clues.includes(c.id)).length;
   const ending = endingOf(state);
   if (ending) {
-    const all = story.chapters.flatMap((chapter) => chapter.clues).length;
+    // Contradictions are worked out rather than noticed, so they are left out of both numbers.
+    const all = story.chapters.flatMap((chapter) => chapter.clues);
     return (
       <div className="telling">
         <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} log={playerLog(story, state)} /></div>
@@ -66,7 +67,7 @@ export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) 
         <h1 className="chapter"><span>The end</span> {ending.title}</h1>
         <ul className="recap">
           {wholeStory(state).map((item, i) => <li key={i}>{item}</li>)}
-          <li>You noticed {state.discoveredClues.length} of the {all} things there were to notice.</li>
+          <li>You noticed {state.discoveredClues.filter((c) => all.includes(c.id)).length} of the {all.length} things there were to notice.</li>
         </ul>
         <div className="stack">
           <button type="button" className="main" onClick={onTitle}>Back to the title</button>
