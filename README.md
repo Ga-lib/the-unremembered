@@ -1,5 +1,7 @@
 # THE UNREMEMBERED
 
+**Play it: https://ga-lib.github.io/the-unremembered/**
+
 A psychological mystery game about memory, identity, unreliable narration, and the uncomfortable possibility that the observer is part of the experiment.
 
 **Platform:** Installable Progressive Web App (PWA)  
