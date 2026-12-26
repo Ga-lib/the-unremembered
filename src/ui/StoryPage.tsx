@@ -24,8 +24,8 @@ export function StoryPage({ scene, state, page, onAct, onRemember }: Props) {
   return (
     <>
       <div className="telling" ref={scroller}>
-        {state.seq === 0 && <h1 className="chapter"><span>Chapter {scene.chapter}</span> {scene.title}</h1>}
-        <div aria-live="polite" key={state.seq}>
+        {state.turnsInScene === 0 && <h1 className="chapter"><span>Chapter {scene.chapter}</span> {scene.title}</h1>}
+        <div aria-live="polite" key={`${state.sceneId}/${state.turnsInScene}`}>
           <Lines lines={page.lines} memory={state.memorySeed} />
           {page.newClues.length > 0 && <p className="noted">Noted in your journal: {page.newClues.map((id) => story.clues[id].title.toLowerCase()).join(', ')}.</p>}
         </div>

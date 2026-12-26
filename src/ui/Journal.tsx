@@ -11,17 +11,17 @@ const SECTIONS: { id: JournalSection; name: string; empty: string }[] = [
   { id: 'questions', name: 'Questions', empty: 'No open questions. That can’t last.' },
   { id: 'history', name: 'What happened', empty: 'You have only just opened your eyes.' },
 ];
-const KIND: Record<EntryKind, string> = { observation: 'You saw this', claim: 'You were told this', theory: 'You suspect this' };
+const KIND: Record<EntryKind, string> = { observation: 'You saw this', claim: 'You were told this', theory: 'You suspect this', conflict: 'These don’t agree' };
 
 export function Journal({ state, onClose }: { state: GameState; onClose: () => void }) {
   const [section, setSection] = useState<JournalSection>('evidence');
   const current = SECTIONS.find((s) => s.id === section)!;
   const entries = state.discoveredClues.map((c) => ({ ...story.clues[c.id], seq: c.seq })).filter((c) => c.section === section);
   const events = state.history.filter((h) => h.result !== null && h.kind !== 'event');
-  const label = (id: string) => {
-    const all = Object.values(story.scenes);
-    const object = all.flatMap((s) => s.objects).find((o) => o.id === id);
-    return object ? `Looked: ${object.name.toLowerCase()}` : all.flatMap((s) => s.actions).find((a) => a.id === id)?.label ?? id;
+  const label = (id: string, sceneId: string) => {
+    const scene = story.scenes[sceneId];
+    const object = scene?.objects.find((o) => o.id === id);
+    return object ? `Looked: ${object.name.toLowerCase()}` : scene?.actions.find((a) => a.id === id)?.label ?? id;
   };
 
   let content = <p className="empty">{current.empty}</p>;
@@ -51,7 +51,7 @@ export function Journal({ state, onClose }: { state: GameState; onClose: () => v
     content = (
       <ol className="entries plain">
         {events.map((h) => (
-          <li key={h.seq}>{h.kind === 'memory' ? (h.input ? 'Wrote a memory on the wall' : 'Said nothing') : h.kind === 'typed' ? `“${h.input}”` : label(h.input)}</li>
+          <li key={h.seq}>{h.kind === 'memory' ? (h.input ? 'Wrote a memory on the wall' : 'Said nothing') : h.kind === 'typed' ? `“${h.input}”` : label(h.input, h.sceneId)}</li>
         ))}
       </ol>
     );

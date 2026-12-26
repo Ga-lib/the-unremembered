@@ -33,6 +33,15 @@ describe('playing chapter 1', () => {
     await say('turn around');
     await say('open the door');
     expect(await screen.findByText('End of chapter 1')).toBeTruthy();
+
+    await press('Go on to chapter 2');
+    expect(await screen.findByText(/The corridor has one door in it/)).toBeTruthy();
+    for (const text of ['wardrobe', 'take the photograph', 'mirror']) await say(text);
+    expect(await screen.findByText('Incoming call')).toBeTruthy();
+    for (const text of ['answer it', 'say nothing', 'leave the room']) await say(text);
+    expect(await screen.findByText('End of chapter 2')).toBeTruthy();
+    expect(screen.getByText('You gave the voice no answer.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Go on/ })).toBeNull();
   });
 
   it('continues where the player stopped, and asks before erasing', async () => {

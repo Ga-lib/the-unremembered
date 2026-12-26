@@ -7,7 +7,12 @@ export type VarName = (typeof VAR_NAMES)[number];
 /** `wall` is for words written on things: walls, envelopes, notes. */
 export type Speaker = 'narrator' | 'wall' | 'galib' | 'phone' | 'voice' | 'n' | 'child' | 'duplicate' | 'fourth' | 'author';
 /** `{memory}` in a line is replaced by the player's own words from the memory prompt. */
-export interface Line { by: Speaker; text: string }
+export interface Line {
+  by: Speaker;
+  text: string;
+  /** For `phone` lines: what the top of the screen says. Defaults to an unknown number. */
+  from?: string;
+}
 
 export type Condition =
   | { flag: string }
@@ -84,7 +89,7 @@ export interface SceneDef {
 }
 
 export type JournalSection = 'memories' | 'evidence' | 'statements' | 'contradictions' | 'questions' | 'history';
-export type EntryKind = 'observation' | 'claim' | 'theory';
+export type EntryKind = 'observation' | 'claim' | 'theory' | 'conflict';
 
 export interface ClueDef {
   id: string;
@@ -100,6 +105,8 @@ export interface QuestionDef { id: string; text: string }
 
 export interface Story {
   startScene: string;
+  /** In order. `clues` are the things there are to notice in that chapter. */
+  chapters: { scene: string; clues: string[] }[];
   scenes: Record<string, SceneDef>;
   clues: Record<string, ClueDef>;
   questions: Record<string, QuestionDef>;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { answerMemory, newGame, takeTurn, type TurnInput } from '../engine/engine';
+import { answerMemory, newGame, nextChapter, takeTurn, type TurnInput } from '../engine/engine';
 import { createSaveStore } from '../engine/saves';
 import type { GameState, Line, Suggestion } from '../engine/types';
 import { story } from '../story';
@@ -59,5 +59,12 @@ export function useGame() {
     keep(result.state);
   }, [keep, state]);
 
-  return { state, page, saved, saveFailed, begin, resume, act, remember, quit: () => setState(null) };
+  const advance = useCallback(() => {
+    const next = state && nextChapter(story, state);
+    if (!next) return;
+    setPage({ lines: story.scenes[next.sceneId].intro, notUnderstood: null, suggestions: [], newClues: [] });
+    keep(next);
+  }, [keep, state]);
+
+  return { state, page, saved, saveFailed, begin, resume, act, remember, advance, quit: () => setState(null) };
 }

@@ -1,42 +1,72 @@
 import { useEffect, useRef } from 'react';
 import type { GameState, SceneDef } from '../engine/types';
+import { lastResult, type View } from '../story/lines';
 
 const ART = `${import.meta.env.BASE_URL}art/`;
-/** Where each thing sits in the 1536 × 1024 drawing: left, top, width, height. */
-const SPOTS: Record<'room' | 'door', Record<string, [number, number, number, number]>> = {
-  room: {
-    wardrobe: [95, 45, 360, 760], bed: [430, 490, 700, 370], wall: [560, 180, 480, 280],
-    mirror: [1088, 160, 155, 355], window: [1250, 10, 286, 600], phone: [775, 640, 150, 145],
-  },
-  door: { door: [578, 160, 386, 645] },
+const DRAWINGS: Record<View, { file: string; label: string; chapters: number[] }> = {
+  room: { file: 'bedroom', label: 'a dark bedroom with a lit phone on the bed', chapters: [1, 2] },
+  door: { file: 'door', label: 'a closed door, and a dark corner', chapters: [1, 2] },
+  noDoor: { file: 'no-door', label: 'a bare wall where the door was', chapters: [1] },
+  doorOpen: { file: 'door-open', label: 'the door standing open on a dark corridor', chapters: [2] },
+  photo: { file: 'photo', label: 'a photograph of the bedroom, with the wardrobe shut and a man at the window, seen from behind', chapters: [2] },
+  photoBack: { file: 'sheet', label: 'the back of the photograph, with a date in pencil', chapters: [2] },
+  calendar: { file: 'sheet', label: 'a calendar page ruled by hand, with the 17th ringed', chapters: [2] },
+  mirrorHeld: { file: 'mirror-held', label: 'the mirror, and in it a man in shadow holding up a photograph', chapters: [2] },
+  mirrorBack: { file: 'mirror-held', label: 'the mirror, and in it a man in shadow showing the back of a photograph', chapters: [2] },
+  mirrorHand: { file: 'mirror-hand', label: 'the mirror, and in it a man in shadow with one hand raised and empty', chapters: [2] },
 };
+type Box = [left: number, top: number, width: number, height: number];
+const ROOM: Record<string, Box> = {
+  wardrobe: [95, 45, 360, 760], bed: [430, 490, 700, 370], wall: [560, 180, 480, 280],
+  mirror: [1088, 160, 155, 355], window: [1250, 10, 286, 600], phone: [775, 640, 150, 145],
+};
+/** Where each thing sits in the 1536 × 1024 drawing. */
+const SPOTS: Record<number, Partial<Record<View, Record<string, Box>>>> = {
+  1: { room: ROOM, door: { door: [578, 160, 386, 645] } },
+  2: {
+    room: { ...ROOM, wardrobe: [296, 45, 160, 760], calendar: [118, 300, 150, 190] },
+    door: { door: [578, 160, 386, 645] }, doorOpen: { door: [578, 160, 386, 645] },
+  },
+};
+/** Close-ups have no spots, so a narrow screen turns to the part that matters. */
+const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calendar: 740, mirrorHeld: 768, mirrorBack: 768, mirrorHand: 768 };
+/** October 2012 as it was copied: every date one square too late. */
+const COPIED_MONTH = Array.from({ length: 31 }, (_, i) => ({ day: i + 1, column: (i + 1) % 7, row: Math.floor((i + 1) / 7) }));
 const DROPS = Array.from({ length: 26 }, (_, i) => ({ x: 1318 + ((i * 83) % 216), delay: -((i * 37) % 100) / 60, length: 34 + ((i * 29) % 48) }));
 
-interface Props { scene: SceneDef | null; state: GameState | null; view: 'room' | 'door'; still: boolean; onLook: (id: string) => void }
+interface Props { scene: SceneDef | null; state: GameState | null; view: View; still: boolean; onLook: (id: string) => void }
 
 export function Scene({ scene, state, view, still, onLook }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const flags = state?.flags ?? [];
   const clue = (id: string) => !!state?.discoveredClues.some((c) => c.id === id);
-  const last = state?.history.findLast((h) => h.kind !== 'event' && h.result)?.result?.split('.')[0] ?? 'phone';
-  const spots = SPOTS[view];
+  const chapter = state?.chapter ?? 1;
+  const last = (state && lastResult(state).split('.')[0]) || 'phone';
+  const spots = SPOTS[chapter][view] ?? {};
+  const [x, , width] = spots[last] ?? spots.phone ?? spots.door ?? [0, 0, 0, 0];
+  const focus = FOCUS[view] ?? (width ? x + width / 2 : 768);
 
   // On a narrow screen the drawing is wider than the view, so turn toward whatever was looked at.
   useEffect(() => {
     const element = scroller.current;
-    const [x, , width] = spots[last] ?? (view === 'door' ? spots.door : spots.phone);
     if (!element?.scrollTo) return;
-    element.scrollTo({ left: ((x + width / 2) / 1536) * element.scrollWidth - element.clientWidth / 2, behavior: still || !state?.seq ? 'instant' : 'smooth' });
-  }, [last, view, still, spots, state?.seq]);
+    element.scrollTo({ left: (focus / 1536) * element.scrollWidth - element.clientWidth / 2, behavior: still || !state?.turnsInScene ? 'instant' : 'smooth' });
+  }, [focus, view, still, state?.turnsInScene]);
 
-  const unread = !!state && !state.chapterEnded && (!clue('C03') || (flags.includes('secondMessage') && !clue('C04')));
+  const live = !!state && !state.chapterEnded;
+  const callOver = flags.includes('callOver');
+  const unread = live && (chapter === 1
+    ? !clue('C03') || (flags.includes('secondMessage') && !clue('C04'))
+    : flags.includes('callRinging') && !callOver);
+  const reflection = chapter === 1 ? flags.includes('mirrorWaiting') : clue('C11');
+  const files = [...new Set(Object.values(DRAWINGS).filter((d) => d.chapters.includes(chapter)).map((d) => d.file))];
   const memory = state?.memorySeed ?? '';
   return (
-    <div className="view" ref={scroller} role="group" aria-label={state?.chapterEnded ? 'The drawing: a bare wall where the door was' : view === 'door' ? 'The drawing: a closed door, and a dark corner' : 'The drawing: a dark bedroom with a lit phone on the bed'}>
+    <div className="view" ref={scroller} role="group" aria-label={`The drawing: ${DRAWINGS[view].label}`}>
       <div className="plate">
-        <img className={view === 'room' ? 'shown' : ''} src={`${ART}bedroom.webp`} alt="" width={1536} height={1024} />
-        <img className={view === 'door' ? 'shown' : ''} src={`${ART}door.webp`} alt="" width={1536} height={1024} />
-        {view === 'door' && <img className={state?.chapterEnded ? 'shown erased' : 'erased'} src={`${ART}no-door.webp`} alt="" width={1536} height={1024} />}
+        {files.map((file) => (
+          <img key={file} className={[DRAWINGS[view].file === file && 'shown', file === 'no-door' && 'erased'].filter(Boolean).join(' ')} src={`${ART}${file}.webp`} alt="" width={1536} height={1024} />
+        ))}
         <svg className={`marks ${view === 'room' ? 'shown' : ''}`} viewBox="0 0 1536 1024" aria-hidden="true">
           <defs>
             <filter id="pencil" x="-5%" y="-20%" width="110%" height="140%">
@@ -49,11 +79,21 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
             <clipPath id="pane"><path d="M1318 122 1408 84 1408 236 1318 262ZM1424 78 1536 34 1536 196 1424 230ZM1318 278 1408 252 1408 566 1318 552ZM1424 248 1536 214 1536 574 1424 568Z" /></clipPath>
             <clipPath id="glass"><ellipse cx="1166" cy="338" rx="61" ry="138" transform="rotate(-2 1166 338)" /></clipPath>
           </defs>
-          <circle className={unread ? 'glow unread' : 'glow'} cx="850" cy="705" r="210" fill="url(#glow)" />
+          {chapter === 2 && callOver
+            ? <path className="unlit" d="M795 673 868 660 887 703 813 722Z" />
+            : <circle className={unread ? 'glow unread' : 'glow'} cx="850" cy="705" r="210" fill="url(#glow)" />}
+          {chapter === 2 && (
+            <g filter="url(#pencil)">
+              {!flags.includes('photoTaken') && <path className="pale" d="M314 560 354 566 354 652 314 648Z" />}
+              <path className="pale page" d="M140 332 246 336 245 456 139 452Z" />
+              <path className="ruling" d="M150 362H236M150 382H236M150 402H236M150 422H236M166 348V436M182 348V436M198 348V436M214 348V436" />
+              <ellipse className="ruling" cx="206" cy="392" rx="13" ry="12" />
+            </g>
+          )}
           <g clipPath="url(#pane)" className={flags.includes('rainStopped') ? 'rain stopped' : 'rain'}>
             {DROPS.map((d, i) => <line key={i} x1={d.x} x2={d.x - 5} y1={0} y2={d.length} style={{ animationDelay: `${d.delay}s` }} />)}
           </g>
-          {clue('C06') && <image href={`${ART}reflection.webp`} x="1088" y="212" width="156" height="170" preserveAspectRatio="xMidYMax slice" clipPath="url(#glass)" className={flags.includes('mirrorWaiting') ? 'other facing' : 'other'} />}
+          {(reflection || clue('C06')) && <image href={`${ART}reflection.webp`} x="1088" y="212" width="156" height="170" preserveAspectRatio="xMidYMax slice" clipPath="url(#glass)" className={reflection ? 'other facing' : 'other'} />}
           <g className="writing" filter="url(#pencil)">
             {clue('C08') && <><text x="592" y="246" transform="rotate(-3 592 246)">DO NOT WRITE THE</text><text x="604" y="302" transform="rotate(-2 604 302)">SILENCE AS AN ANSWER.</text></>}
             {clue('C05') && <text className="fresh" x="586" y="372" transform="rotate(-1 586 372)">What do you remember before falling asleep?</text>}
@@ -61,11 +101,38 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
             {flags.includes('memoryRefused') && <path className="rule" d="M600 428C700 422 820 431 985 424" />}
           </g>
         </svg>
-        {scene && state && !state.asking && !state.chapterEnded && Object.entries(spots).map(([id, [x, y, w, h]]) => {
+        {chapter === 2 && (
+          <svg className="marks closeup" viewBox="0 0 1536 1024" aria-hidden="true">
+            <defs>
+              <filter id="lead" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="4" /></filter>
+            </defs>
+            <g className={view === 'photoBack' ? 'shown' : ''} filter="url(#lead)" transform="rotate(-3 760 480)">
+              <text x="760" y="470" fontSize="96" textAnchor="middle">17 OCT 2012</text>
+              <text x="760" y="580" fontSize="84" textAnchor="middle">WEDNESDAY</text>
+            </g>
+            <g className={view === 'calendar' ? 'shown' : ''} filter="url(#lead)" transform="translate(300 170) rotate(1.6)">
+              {[...'MTWTFSS'].map((letter, i) => <text key={i} x={60 + i * 130} y="48" fontSize="42" textAnchor="middle">{letter}</text>)}
+              {Array.from({ length: 6 }, (_, i) => <path key={i} d={`M0 ${66 + i * 84}H908`} />)}
+              {Array.from({ length: 6 }, (_, i) => <path key={i} d={`M${125 + i * 130} 10V486`} />)}
+              {COPIED_MONTH.map(({ day, column, row }) => <text key={day} x={60 + column * 130} y={122 + row * 84} fontSize="42" textAnchor="middle">{day}</text>)}
+              <ellipse className="ringed" cx="450" cy="276" rx="48" ry="36" />
+              <text x="60" y="572" fontSize="66">17 OCT — THURSDAY</text>
+              <text x="810" y="610" fontSize="30">copy</text>
+            </g>
+            <g className={view === 'mirrorBack' ? 'shown' : ''}>
+              <path className="pale page" d="M572 715 938 689 949 838 930 817 896 803 886 826 910 850 922 890 937 931 596 957Z" />
+              <g filter="url(#lead)" transform="rotate(-4 740 820)">
+                <text x="735" y="812" fontSize="46" textAnchor="middle">17 OCT 2012</text>
+                <text x="735" y="868" fontSize="42" textAnchor="middle">WEDNESDAY</text>
+              </g>
+            </g>
+          </svg>
+        )}
+        {scene && state && !state.asking && !state.chapterEnded && Object.entries(spots).map(([id, [left, y, w, h]]) => {
           const object = scene.objects.find((o) => o.id === id);
           return object && (
             <button key={id} type="button" className={`spot spot-${id} ${state.looks[`${scene.id}/${id}`] ? 'seen' : ''}`} aria-label={`Look at: ${object.name}`} onClick={() => onLook(id)}
-              style={{ left: `${x / 15.36}%`, top: `${y / 10.24}%`, width: `${w / 15.36}%`, height: `${h / 10.24}%` }}>
+              style={{ left: `${left / 15.36}%`, top: `${y / 10.24}%`, width: `${w / 15.36}%`, height: `${h / 10.24}%` }}>
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M14 22C34-2 82 0 94 34 104 70 74 99 42 97 8 95-4 58 10 26 18 10 40 2 60 5" /></svg>
               <span aria-hidden="true">{object.name}</span>
             </button>

@@ -8,7 +8,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { StoryPage } from './StoryPage';
 import { Title } from './Title';
 import { useSettings } from './settings';
-import { buzz, scratch, setRain, setSoundOn, startSound } from './sound';
+import { buzz, ring, scratch, setRain, setSoundOn, startSound } from './sound';
 import { useGame } from './useGame';
 
 export function App() {
@@ -26,6 +26,7 @@ export function App() {
     const fresh = state.history.slice(lastEvents.current).map((h) => h.result);
     lastEvents.current = state.history.length;
     if (state.seq === 0 || fresh.includes('event.secondMessage')) buzz();
+    if (fresh.includes('event.call')) ring();
     if (fresh.includes('event.memoryPrompt')) scratch(9);
     if (fresh.includes('event.memoryKept')) scratch(5);
   }, [state]);
@@ -37,10 +38,11 @@ export function App() {
     go();
   };
 
+  const view = state ? facing(state) : 'room';
   const scene = state && story.scenes[state.sceneId];
   return (
     <div className="book">
-      <Scene scene={scene} state={state} view={state ? facing(state) : 'room'} still={settings.motion === 'reduced'} onLook={(id) => game.act({ kind: 'object', id })} />
+      <Scene scene={scene} state={state} view={view} still={settings.motion === 'reduced'} onLook={(id) => game.act({ kind: 'object', id })} />
       <main className="paper">
         {!state || !scene ? (
           <Title saved={game.saved} onBegin={wake(() => void game.begin())} onContinue={wake(game.resume)} onSettings={() => setOpen('settings')} />
@@ -52,7 +54,7 @@ export function App() {
             </nav>
             {game.saveFailed && <p className="notice" role="alert">This browser isn’t letting the game save. You can keep playing, but your progress will be lost when you close it.</p>}
             {state.chapterEnded
-              ? <ChapterEnd state={state} lines={page.lines} onJournal={() => setOpen('journal')} onTitle={game.quit} />
+              ? <ChapterEnd state={state} lines={page.lines} onNext={state.chapter < story.chapters.length ? game.advance : undefined} onJournal={() => setOpen('journal')} onTitle={game.quit} />
               : <StoryPage scene={scene} state={state} page={page} onAct={game.act} onRemember={game.remember} />}
           </>
         )}

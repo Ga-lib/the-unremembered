@@ -1,24 +1,42 @@
+import type { ReactNode } from 'react';
 import type { GameState, Line } from '../engine/types';
 import { story } from '../story';
 import { Lines } from './Lines';
 
-export function ChapterEnd({ state, lines, onJournal, onTitle }: { state: GameState; lines: Line[]; onJournal: () => void; onTitle: () => void }) {
-  const total = Object.keys(story.clues).length;
-  const found = state.discoveredClues.length;
+function recap(state: GameState): ReactNode[] {
+  const did = (flag: string) => state.flags.includes(flag);
+  if (state.chapter === 1) {
+    return [
+      did('turnedImmediately') ? 'You were told not to turn around, and turned around.' : 'You made it wait before you turned around.',
+      state.memorySeed ? <>You wrote on the wall: <span className="written">{state.memorySeed}</span></> : 'You were asked what you remembered, and said nothing.',
+    ];
+  }
+  return [
+    did('reflectionInspectedFirst') ? 'You let the mirror show you the photograph before you touched it.' : 'You took the photograph before you looked in the mirror.',
+    did('callAnswered') ? 'You answered a call from your own number.' : 'You let your own number ring, and listened to what it left.',
+    did('copyingClaimAccepted') ? 'You said that the voice could be right.' : did('copyingClaimRejected') ? 'You said that the voice was only a voice.' : 'You gave the voice no answer.',
+  ];
+}
+
+interface Props { state: GameState; lines: Line[]; onNext?: () => void; onJournal: () => void; onTitle: () => void }
+
+export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) {
+  const clues = story.chapters[state.chapter - 1].clues;
+  const found = state.discoveredClues.filter((c) => clues.includes(c.id)).length;
   return (
     <div className="telling">
       <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} /></div>
       <h1 className="chapter"><span>End of chapter {state.chapter}</span> {story.scenes[state.sceneId].title}</h1>
       <ul className="recap">
-        <li>{state.flags.includes('turnedImmediately') ? 'You were told not to turn around, and turned around.' : 'You made it wait before you turned around.'}</li>
-        <li>{state.memorySeed ? <>You wrote on the wall: <span className="written">{state.memorySeed}</span></> : 'You were asked what you remembered, and said nothing.'}</li>
-        <li>You noticed {found} of the {total} things there were to notice.</li>
+        {recap(state).map((item, i) => <li key={i}>{item}</li>)}
+        <li>You noticed {found} of the {clues.length} things there were to notice.</li>
       </ul>
       <div className="stack">
-        <button type="button" className="main" onClick={onJournal}>Read your journal</button>
+        {onNext && <button type="button" className="main" onClick={onNext}>Go on to chapter {state.chapter + 1}</button>}
+        <button type="button" className={onNext ? '' : 'main'} onClick={onJournal}>Read your journal</button>
         <button type="button" onClick={onTitle}>Back to the title</button>
       </div>
-      <p className="small">This is as far as the story goes in this version.</p>
+      {!onNext && <p className="small">This is as far as the story goes in this version.</p>}
     </div>
   );
 }

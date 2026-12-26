@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { story } from '../story';
-import { answerMemory, availableActions, holds, newGame, takeTurn } from './engine';
+import { facing, linesFromHistory } from '../story/lines';
+import { answerMemory, availableActions, holds, newGame, nextChapter, takeTurn, visibleObjects } from './engine';
 import { normalize, parse } from './parser';
 import type { GameState, Story, TurnResult } from './types';
 
@@ -141,7 +142,85 @@ describe('chapter 1', () => {
   it('finds C01 in the mirror without touching the phone', () => {
     expect(clues(play(['mirror']).state)).toEqual(['C01']);
   });
+});
 
+describe('chapter 2', () => {
+  const chapter1End = () => {
+    const asked = play(['wait', 'mirror', 'mirror', 'mirror', 'phone', 'wall', 'phone', 'bed']);
+    return play(['turn around', 'open the door'], answerMemory(story, asked.state, 'rain on a tin roof').state).state;
+  };
+  const begin = () => nextChapter(story, chapter1End())!;
+  const last = (state: GameState) => state.history.findLast((h) => h.kind !== 'event')?.result;
+
+  it('starts from a finished chapter 1 and keeps what was found there', () => {
+    const before = chapter1End();
+    const state = nextChapter(story, before)!;
+    expect(state).toMatchObject({ sceneId: 'ch2.bedroom', chapter: 2, chapterEnded: false, turnsInScene: 0, memorySeed: 'rain on a tin roof' });
+    expect(clues(state)).toEqual(clues(before));
+    expect(linesFromHistory(story, state)).toEqual(story.scenes['ch2.bedroom'].intro);
+    expect(facing(state)).toBe('room');
+    expect(nextChapter(story, newGame(story))).toBeNull();
+  });
+
+  it('counts taking the photograph first and seeing the reflection first as different choices', () => {
+    const taken = play(['wardrobe', 'take the photograph', 'mirror'], begin()).state;
+    const seen = play(['mirror', 'wardrobe', 'take the photograph'], begin()).state;
+    expect(taken.vars).toMatchObject({ observationPressure: begin().vars.observationPressure + 1, playerAwareness: 0 });
+    expect(seen.vars).toMatchObject({ observationPressure: begin().vars.observationPressure, playerAwareness: 1 });
+  });
+
+  it('finds the date in the mirror without the photograph', () => {
+    const { state } = play(['mirror', 'mirror'], begin());
+    expect(clues(state)).toContain('C09');
+    expect(state.flags).not.toContain('photoTaken');
+  });
+
+  it('can be answered and accepted', () => {
+    const { state } = play(['wardrobe', 'take the photograph', 'mirror', 'answer the phone', 'who is him', 'it could be true', 'leave the room'], begin());
+    expect(state).toMatchObject({ chapterEnded: true, vars: { identityDrift: 2 } });
+    expect(facing(state)).toBe('doorOpen');
+    expect(nextChapter(story, state)).toBeNull();
+  });
+
+  it('can be ignored, heard later and rejected', () => {
+    const start = begin();
+    const rung = play(['mirror', 'mirror', 'window', 'let it ring', 'leave'], start).state;
+    expect(last(rung)).toBe('door.recording');
+    expect(clues(rung)).not.toContain('C13');
+    const { state } = play(['play the recording', 'it is not true', 'leave'], rung);
+    expect(state.chapterEnded).toBe(true);
+    expect(state.vars).toMatchObject({ identityDrift: 0, timelineIntegrity: start.vars.timelineIntegrity + 1 });
+  });
+
+  it('stops ringing by itself', () => {
+    const { state } = play(['mirror', 'mirror', 'window', 'bed', 'wall', 'window', 'bed', 'wall'], begin());
+    expect(state.flags).toEqual(expect.arrayContaining(['callMissed', 'callOver']));
+  });
+
+  it('records each contradiction once', () => {
+    const { state } = play(['wardrobe', 'look at the photograph', 'take the photograph', 'calendar', 'mirror', 'calendar', 'wall'], begin());
+    expect(clues(state)).toEqual(expect.arrayContaining(['X01', 'X02', 'X03']));
+    expect(state.vars.contradictionIndex).toBe(3);
+  });
+
+  it.each([
+    ['look at the back of the photograph', 'photoBack.first'], ['turn the photo over', 'photoBack.first'],
+    ['who took the photograph', 'photo.ask'], ['shut the wardrobe', 'wardrobe.close'],
+    ['tear up the photograph', 'photo.tear'], ['look at the calendar', 'calendar.first'],
+    ['look at the page on the wardrobe', 'calendar.first'], ['turn around', 'door.turn'],
+  ])('understands "%s"', (text, result) => {
+    const from = play(['wardrobe', 'photo', 'take the photograph'], begin()).state;
+    expect(last(play([text], from).state)).toBe(result);
+  });
+
+  it('saves and loads in the middle of the call', () => {
+    const { state } = play(['wardrobe', 'take the photograph', 'mirror', 'answer it'], begin());
+    expect(last(state)).toBe('call.answer');
+    expect(linesFromHistory(story, JSON.parse(JSON.stringify(state))).some((l) => l.by === 'voice')).toBe(true);
+  });
+});
+
+describe('the whole story so far', () => {
   it('cannot get stuck: a player who only taps things always reaches the end', () => {
     // A small repeatable generator, so a failure can be replayed from its seed.
     for (let seed = 1; seed <= 300; seed++) {
@@ -149,23 +228,28 @@ describe('chapter 1', () => {
       const pick = (n: number) => { value = (value * 48271) % 2147483647; return value % n; };
       let state = newGame(story);
       let turns = 0;
-      while (!state.chapterEnded && turns < 400) {
+      while (turns < 800) {
         turns++;
+        if (state.chapterEnded) {
+          const next = nextChapter(story, state);
+          if (!next) break;
+          state = next;
+          continue;
+        }
         if (state.asking) { state = answerMemory(story, state, pick(2) ? 'x' : null).state; continue; }
         const choices = [
-          ...story.scenes[state.sceneId].objects.map((o) => ({ kind: 'object' as const, id: o.id })),
+          ...visibleObjects(story, state).map((o) => ({ kind: 'object' as const, id: o.id })),
           ...availableActions(story, state).filter((a) => a.suggest !== false).map((a) => ({ kind: 'action' as const, id: a.id })),
         ];
         const result = takeTurn(story, state, choices[pick(choices.length)]);
         expect(result.understood).toBe(true);
         state = result.state;
       }
-      expect(state.chapterEnded, `seed ${seed}`).toBe(true);
+      expect(state, `seed ${seed}`).toMatchObject({ chapter: story.chapters.length, chapterEnded: true });
     }
   });
 
-  it('refers only to things that exist', () => {
-    const scene = story.scenes['ch1.bedroom'];
+  it.each(Object.values(story.scenes))('refers only to things that exist in $id', (scene) => {
     const ids = new Set([...scene.objects, ...scene.characters].map((x) => x.id));
     for (const action of scene.actions) if (action.target) expect(ids).toContain(action.target);
     const responses = [...scene.objects.flatMap((o) => o.look), ...scene.actions.flatMap((a) => a.responses), ...scene.events.map((e) => e.response)];

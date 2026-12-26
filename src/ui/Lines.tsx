@@ -11,7 +11,7 @@ export function Lines({ lines, memory }: { lines: Line[]; memory: string | null 
     if (line.by === 'phone') {
       return (
         <p key={i} className="line lcd" style={style}>
-          <span className="lcd-top"><span>Unknown number</span><span>03:17</span></span>
+          <span className="lcd-top"><span>{line.from ?? 'Unknown number'}</span><span>03:17</span></span>
           {text}
         </p>
       );

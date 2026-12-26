@@ -157,5 +157,11 @@ export function answerMemory(story: Story, state: GameState, text: string | null
   return playTurn(story, state, { ...state, asking: null, memorySeed: memory || null }, memory, 'memory', response);
 }
 
+/** Moves a finished game to the next chapter, or returns null when there is none yet. */
+export function nextChapter(story: Story, state: GameState): GameState | null {
+  const next = story.chapters[state.chapter];
+  return state.chapterEnded && next ? enterScene(story, state, next.scene) : null;
+}
+
 export const suggestions = (story: Story, state: GameState) =>
   suggest(story.scenes[state.sceneId], state, (condition) => holds(condition, state));

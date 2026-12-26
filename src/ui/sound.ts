@@ -62,6 +62,31 @@ export function buzz(): void {
   }
 }
 
+/** An old bell: two close, clear tones, struck quickly, twice over. */
+export function ring(): void {
+  if (!context || !output) return;
+  for (const [start, pitch] of [[0, 1320], [0.02, 1056], [1.6, 1320], [1.62, 1056]]) {
+    const at = context.currentTime + start;
+    const tone = context.createOscillator();
+    tone.type = 'triangle';
+    tone.frequency.value = pitch;
+    const strike = context.createOscillator();
+    strike.frequency.value = 21;
+    const depth = context.createGain();
+    depth.gain.value = 0.02;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.03, at);
+    gain.gain.setValueAtTime(0.03, at + 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.4);
+    const stop = context.createGain();
+    stop.gain.setValueAtTime(1, at + 0.8);
+    stop.gain.linearRampToValueAtTime(0, at + 1.4);
+    strike.connect(depth).connect(gain.gain);
+    tone.connect(gain).connect(stop).connect(output);
+    for (const source of [tone, strike]) { source.start(at); source.stop(at + 1.45); }
+  }
+}
+
 export function scratch(strokes = 7): void {
   if (!context || !output) return;
   for (let i = 0; i < strokes; i++) {
