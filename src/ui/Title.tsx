@@ -11,7 +11,7 @@ export function Title({ saved, onBegin, onContinue, onOpen, offline }: Props) {
   const [cancelled, setCancelled] = useState(false);
   const hasSave = saved.status === 'ok' || saved.status === 'damaged';
   return (
-    <div className="title">
+    <div className="title" tabIndex={-1}>
       <h1><span>The</span> <span className="rubbed">Unremembered</span></h1>
       <p>You wake at 03:17 in a room you do not know. Somebody has your number.</p>
       {saved.status === 'damaged' && <p className="notice">Your saved game can’t be read. Starting a new game or loading a slot will clear it.</p>}

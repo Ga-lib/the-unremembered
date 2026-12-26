@@ -47,6 +47,7 @@ button:disabled { cursor: default; opacity: .55; }
 }
 button:not(:disabled):hover { text-decoration-thickness: 2px !important; text-decoration-color: var(--ink) !important; }
 .telling, .title { margin-inline: -.6rem; padding-inline: .6rem; } /* room for focus outlines */
+.telling:focus, .title:focus { outline: none; } /* focused only so that reading carries on from here */
 .telling { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #77776f transparent; padding-block: .25rem 1rem; }
 .telling > * + * { margin-top: .9rem; }
 .line { max-width: 34em; text-wrap: pretty; }

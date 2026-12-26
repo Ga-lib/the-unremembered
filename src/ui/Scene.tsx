@@ -99,6 +99,8 @@ const FOCUS: Partial<Record<View, number>> = { photo: 800, photoBack: 740, calen
 const COPIED_MONTH = Array.from({ length: 31 }, (_, i) => ({ day: i + 1, column: (i + 1) % 7, row: Math.floor((i + 1) / 7) }));
 const DROPS = Array.from({ length: 26 }, (_, i) => ({ x: 1318 + ((i * 83) % 216), delay: -((i * 37) % 100) / 60, length: 34 + ((i * 29) % 48) }));
 
+const sizeOf = (element: Element) => `${element.clientWidth}x${element.clientHeight}`;
+
 interface Props { scene: SceneDef | null; state: GameState | null; view: View; still: boolean; onLook: (id: string) => void }
 
 export function Scene({ scene, state, view, still, onLook }: Props) {
@@ -111,12 +113,41 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
   const [x, , width] = spots[last] ?? spots.phone ?? spots.door ?? [0, 0, 0, 0];
   const focus = FOCUS[view] ?? (width ? x + width / 2 : 768);
 
+  /** Set once the player moves the drawing by hand. `middle` is the part they left in the centre, from 0 to 1. */
+  const byHand = useRef<{ middle: number | null } | null>(null);
+  /** The size last reported, and where the drawing was put for it. */
+  const settled = useRef({ size: '', left: -1 });
+
   // On a narrow screen the drawing is wider than the view, so turn toward whatever was looked at.
   useEffect(() => {
     const element = scroller.current;
     if (!element?.scrollTo) return;
+    byHand.current = null;
     element.scrollTo({ left: (focus / 1536) * element.scrollWidth - element.clientWidth / 2, behavior: still || !state?.turnsInScene ? 'instant' : 'smooth' });
   }, [focus, view, still, state?.turnsInScene]);
+
+  // The view also changes size when a phone turns or its keyboard opens. Keep the same part in the middle.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const { size } = settled.current;
+      const now = sizeOf(element);
+      // The first report only says how big the view already is.
+      if (size && size !== now) element.scrollTo({ left: (byHand.current?.middle ?? focus / 1536) * element.scrollWidth - element.clientWidth / 2, behavior: 'instant' });
+      settled.current = { size: now, left: size && size !== now ? element.scrollLeft : -1 };
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [focus]);
+  const moving = () => { byHand.current ??= { middle: null }; };
+  const moved = () => {
+    const element = scroller.current;
+    // A smaller view can push the drawing aside. That is not the player's choice, so it is not remembered.
+    if (!element || !byHand.current || (settled.current.size && settled.current.size !== sizeOf(element)) || element.scrollLeft === settled.current.left) return;
+    settled.current.left = -1;
+    byHand.current.middle = (element.scrollLeft + element.clientWidth / 2) / element.scrollWidth;
+  };
 
   const live = !!state && !state.chapterEnded;
   const callOver = flags.includes('callOver');
@@ -127,7 +158,7 @@ export function Scene({ scene, state, view, still, onLook }: Props) {
   const files = [...new Set(Object.values(DRAWINGS).filter((d) => d.chapters.includes(chapter)).map((d) => d.file))];
   const memory = state?.memorySeed ?? '';
   return (
-    <div className="view" ref={scroller} role="group" aria-label={`The drawing: ${DRAWINGS[view].label}`}>
+    <div className="view" ref={scroller} role="group" aria-label={`The drawing: ${DRAWINGS[view].label}`} onTouchMove={moving} onWheel={moving} onScroll={moved}>
       <div className="plate">
         {files.map((file) => (
           <img key={file} className={[DRAWINGS[view].file === file && 'shown', file === 'no-door' && 'erased'].filter(Boolean).join(' ')} src={`${ART}${file}.webp`} alt="" width={1536} height={1024} />

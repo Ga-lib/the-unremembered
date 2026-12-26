@@ -91,6 +91,24 @@ describe('playing chapter 1', () => {
     expect(await screen.findByText('Don’t turn around.')).toBeTruthy();
   });
 
+  it('keeps the reader’s place when the choice they pressed disappears', async () => {
+    const place = () => document.activeElement?.className;
+    render(<App />);
+    await begin();
+    await waitFor(() => expect(place()).toBe('telling'));
+    const announced = document.querySelector('[aria-live]');
+    await press('Phone');
+    expect(document.activeElement?.textContent).toBe('Phone');
+    for (const text of ['wall', 'read the second message', 'bed', 'window']) if (!screen.queryByLabelText('Your answer')) await say(text);
+    expect(document.activeElement?.id).toBe('memory');
+    await press('Say nothing');
+    expect(place()).toBe('telling');
+    expect(document.querySelector('[aria-live]')).toBe(announced);
+    await press('Settings');
+    await press('Save and go to the title');
+    expect(place()).toBe('title');
+  });
+
   it('offers choices that work when it does not understand', async () => {
     render(<App />);
     await begin();

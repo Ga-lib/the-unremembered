@@ -24,11 +24,14 @@ export function StoryPage({ scene, state, page, onAct, onRemember }: Props) {
 
   return (
     <>
-      <div className="telling" ref={scroller}>
+      <div className="telling" ref={scroller} tabIndex={-1}>
         {state.turnsInScene === 0 && <h1 className="chapter"><span>Chapter {scene.chapter}</span> {scene.title}</h1>}
-        <div aria-live="polite" key={`${state.sceneId}/${state.turnsInScene}`}>
-          <Lines lines={page.lines} memory={state.memorySeed} log={playerLog(story, state)} />
-          {page.newClues.length > 0 && <p className="noted">Noted in your journal: {page.newClues.map((id) => story.clues[id].title).join('; ')}.</p>}
+        {/* The outer element stays, because screen readers only announce changes inside one they already know. */}
+        <div aria-live="polite">
+          <div key={`${state.sceneId}/${state.turnsInScene}`}>
+            <Lines lines={page.lines} memory={state.memorySeed} log={playerLog(story, state)} />
+            {page.newClues.length > 0 && <p className="noted">Noted in your journal: {page.newClues.map((id) => story.clues[id].title).join('; ')}.</p>}
+          </div>
         </div>
         <div role="status">
           {page.notUnderstood !== null && (

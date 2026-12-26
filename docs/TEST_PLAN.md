@@ -24,6 +24,8 @@ A push to `main` is published only if the tests and the build pass. The two brow
 | Saving | Reload, quick saves, blocked storage, damaged saves, invalid files, and older versions | `src/engine/saves.test.ts` |
 | Playing | Chapter 1 from start to finish by typing, continuing, the journal, and names for screen readers | `src/ui/App.test.tsx` |
 | Saved games | Slots, confirmations, backup files there and back, and full or damaged slots | `src/ui/SavesPanel.test.tsx` |
+| Keeping your place | Focus moves to the story when the pressed choice disappears, and announcements stay in one area | `src/ui/App.test.tsx` |
+| The drawing | It stays centred when the window changes size, and keeps a view chosen by hand | `src/ui/Scene.test.tsx` |
 | Last page | The count of things noticed | `src/ui/ChapterEnd.test.tsx` |
 | Testing panel | It shows the state and changes nothing | `src/ui/TestPanel.test.tsx` |
 
@@ -46,8 +48,6 @@ Do these before a release that changes the interface. "Last checked" says what w
 
 ## Known limits
 
-- After the window changes size, the drawing is not centred again until the next thing is looked at.
-- When a choice disappears after it is pressed, as with "Say nothing", keyboard focus is not moved to a new place. Tab carries on from nearby, but a screen reader may lose its position.
 - Safari has no install prompt that a page can show, so the install button does not appear there. The game can still be added to the home screen from the share menu.
 
 ## Reporting a problem

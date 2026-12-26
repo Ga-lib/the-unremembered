@@ -61,7 +61,7 @@ export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) 
     // Contradictions are worked out rather than noticed, so they are left out of both numbers.
     const all = story.chapters.flatMap((chapter) => chapter.clues);
     return (
-      <div className="telling">
+      <div className="telling" tabIndex={-1}>
         <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} log={playerLog(story, state)} /></div>
         {ending.hook && <p className="hook">{ending.hook}</p>}
         <h1 className="chapter"><span>The end</span> {ending.title}</h1>
@@ -78,7 +78,7 @@ export function ChapterEnd({ state, lines, onNext, onJournal, onTitle }: Props) 
     );
   }
   return (
-    <div className="telling">
+    <div className="telling" tabIndex={-1}>
       <div aria-live="polite"><Lines lines={lines} memory={state.memorySeed} log={playerLog(story, state)} /></div>
       <h1 className="chapter"><span>End of chapter {state.chapter}</span> {story.scenes[state.sceneId].title}</h1>
       <ul className="recap">

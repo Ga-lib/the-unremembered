@@ -38,6 +38,13 @@ export function App() {
     if (fresh.includes('event.memoryKept')) scratch(5);
   }, [state]);
 
+  // When the button that was pressed is gone, move to the page it changed. Otherwise a screen reader starts again from the top.
+  const focused = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!focused.current || focused.current.isConnected || document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>('.telling, .title')?.focus({ preventScroll: true });
+  });
+
   const wake = (go: () => void, from = game.saved.status === 'ok' ? game.saved.state : null) => () => {
     startSound();
     setSoundOn(settings.sound);
@@ -48,7 +55,7 @@ export function App() {
   const view = state ? facing(state) : 'room';
   const scene = state && story.scenes[state.sceneId];
   return (
-    <div className="book">
+    <div className="book" onFocus={(event) => { focused.current = event.target; }}>
       <Scene scene={scene} state={state} view={view} still={settings.motion === 'reduced'} onLook={(id) => game.act({ kind: 'object', id })} />
       <main className="paper">
         {!state || !scene ? (
