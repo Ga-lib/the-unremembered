@@ -11,6 +11,13 @@ function recap(state: GameState): ReactNode[] {
       state.memorySeed ? <>You wrote on the wall: <span className="written">{state.memorySeed}</span></> : 'You were asked what you remembered, and said nothing.',
     ];
   }
+  if (state.chapter === 3) {
+    return [
+      did('answeredChildEarly') ? 'You answered before the Child had finished.' : did('letChildFinish') ? 'You let the Child finish speaking.' : 'You heard the Child, but did not ask her to finish.',
+      did('trustedN') ? 'You trusted N with the alternative account.' : did('challengedN') ? 'You challenged N’s account.' : 'You left N’s account unjudged.',
+      did('enteredSecondRoom') ? 'You entered the second bedroom.' : did('watchedFromThreshold') ? 'You stayed at the threshold and watched.' : 'You did not choose where to stand in the second room.',
+    ];
+  }
   return [
     did('reflectionInspectedFirst') ? 'You let the mirror show you the photograph before you touched it.' : 'You took the photograph before you looked in the mirror.',
     did('callAnswered') ? 'You answered a call from your own number.' : 'You let your own number ring, and listened to what it left.',

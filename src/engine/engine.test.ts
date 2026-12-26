@@ -179,7 +179,7 @@ describe('chapter 2', () => {
     const { state } = play(['wardrobe', 'take the photograph', 'mirror', 'answer the phone', 'who is him', 'it could be true', 'leave the room'], begin());
     expect(state).toMatchObject({ chapterEnded: true, vars: { identityDrift: 2 } });
     expect(facing(state)).toBe('doorOpen');
-    expect(nextChapter(story, state)).toBeNull();
+    expect(nextChapter(story, state)?.sceneId).toBe('ch3.corridor');
   });
 
   it('can be ignored, heard later and rejected', () => {
@@ -217,6 +217,109 @@ describe('chapter 2', () => {
     const { state } = play(['wardrobe', 'take the photograph', 'mirror', 'answer it'], begin());
     expect(last(state)).toBe('call.answer');
     expect(linesFromHistory(story, JSON.parse(JSON.stringify(state))).some((l) => l.by === 'voice')).toBe(true);
+  });
+});
+
+
+describe('chapter 3', () => {
+  const chapter1End = () => {
+    const asked = play(['wait', 'mirror', 'mirror', 'mirror', 'phone', 'wall', 'phone', 'bed']);
+    return play(['turn around', 'open the door'], answerMemory(story, asked.state, 'rain on a tin roof').state).state;
+  };
+  const chapter2Start = () => nextChapter(story, chapter1End())!;
+  const chapter2End = () => {
+    const from = chapter2Start();
+    const { state } = play(['wardrobe', 'take the photograph', 'mirror', 'answer the phone', 'who is him', 'it could be true', 'leave the room'], from);
+    return state;
+  };
+  const begin = () => nextChapter(story, chapter2End())!;
+  const play3 = (texts: string[], from = begin()) => play(texts, from);
+
+  it('continues from Chapter 2 without losing earlier clues', () => {
+    const before = chapter2End();
+    const state = nextChapter(story, before)!;
+    expect(state).toMatchObject({ sceneId: 'ch3.corridor', chapter: 3, chapterEnded: false, turnsInScene: 0 });
+    expect(clues(state)).toEqual(clues(before));
+    expect(linesFromHistory(story, state)).toEqual(story.scenes['ch3.corridor'].intro);
+  });
+
+  it('records an early answer and excludes the patient choice', () => {
+    const { state } = play3(['answer the child', 'pick up the envelope', 'back of the envelope']);
+    expect(state.flags).toEqual(expect.arrayContaining(['answeredChildEarly', 'childSpoke']));
+    expect(state.flags).not.toContain('letChildFinish');
+    expect(state.vars).toMatchObject({ memoryDebt: 1, identityDrift: 1, childTrust: 0 });
+    expect(clues(state)).toEqual(expect.arrayContaining(['C16', 'C17', 'C21']));
+  });
+
+  it('lets the Child finish and preserves the original order', () => {
+    const { state } = play3(['wait without speaking', 'pick up the envelope', 'back of the envelope']);
+    expect(state.flags).toContain('letChildFinish');
+    expect(state.flags).not.toContain('answeredChildEarly');
+    expect(state.vars.childTrust).toBe(2);
+    expect(clues(state)).toContain('C18');
+  });
+
+  it('makes trust and challenge mutually exclusive', () => {
+    const trusted = play3(['listen at the door', 'pick up the envelope', 'back of the envelope', 'look at the floor', 'look at the doorframe', 'look at the door', 'trust n']);
+    expect(trusted.state.flags).toContain('trustedN');
+    expect(trusted.state.flags).not.toContain('challengedN');
+    const challenged = play3(['listen at the door', 'pick up the envelope', 'back of the envelope', 'look at the floor', 'look at the doorframe', 'look at the door', 'challenge n']);
+    expect(challenged.state.flags).toContain('challengedN');
+    expect(challenged.state.flags).not.toContain('trustedN');
+  });
+
+  it('discovers C21 through the Child dialogue at childTrust two', () => {
+    const { state } = play3(['wait without speaking', 'pick up the envelope', 'ask what you wrote']);
+    expect(clues(state)).toContain('C21');
+  });
+
+  it('discovers C21 independently on the envelope reverse', () => {
+    const { state } = play3(['answer the child', 'pick up the envelope', 'look at the back of the envelope']);
+    expect(clues(state)).toContain('C21');
+  });
+
+  it('opens the room autonomously and counts threshold and entry as distinct choices', () => {
+    const base = play3(['listen at the door', 'pick up the envelope', 'back of the envelope', 'look at the floor', 'look at the doorframe', 'look at the nearest door']).state;
+    const threshold = play(['wait', 'wait', 'watch from the threshold'], base).state;
+    expect(threshold.flags).toContain('watchedFromThreshold');
+    expect(threshold.vars.playerAwareness).toBeGreaterThan(0);
+    const entering = play(['wait', 'wait', 'enter the second bedroom'], base).state;
+    expect(entering.flags).toContain('enteredSecondRoom');
+    expect(entering.vars.identityDrift).toBeGreaterThan(0);
+    expect(entering.vars.observationPressure).toBeGreaterThan(0);
+    expect(entering.flags).not.toContain('watchedFromThreshold');
+  });
+
+  it('finds C23 from either the threshold or inside the room', () => {
+    const base = play3(['listen at the door', 'pick up the envelope', 'back of the envelope', 'look at the floor', 'look at the doorframe', 'look at the nearest door']).state;
+    const threshold = play(['wait', 'wait', 'watch from the threshold', 'sleeping figure'], base).state;
+    const inside = play(['wait', 'wait', 'enter the second bedroom', 'sleeping figure'], base).state;
+    expect(clues(threshold)).toContain('C23');
+    expect(clues(inside)).toContain('C23');
+  });
+
+  it.each([
+    ['C16', ['pick up the envelope', 'back of the envelope', 'wait', 'wait', 'look at the sleeper', 'leave']],
+    ['C17', ['listen at the door', 'wait', 'wait', 'look at the sleeper', 'leave']],
+    ['C21', ['listen at the door', 'pick up the envelope', 'wait', 'wait', 'look at the sleeper', 'leave']],
+    ['N', ['listen at the door', 'pick up the envelope', 'back of the envelope', 'leave']],
+    ['room', ['listen at the door', 'pick up the envelope', 'back of the envelope', 'leave']],
+    ['C23', ['listen at the door', 'pick up the envelope', 'back of the envelope', 'wait', 'wait', 'leave']],
+  ])('gives a specific hint when exit is blocked by missing %s', (missing, actions) => {
+    const { state } = play3(actions);
+    expect(state.chapterEnded).toBe(false);
+    expect(state.history.some((h) => h.result === ({
+      C16: 'leave.needC16', C17: 'leave.needC17', C21: 'leave.needC21',
+      N: 'leave.needN', room: 'leave.needRoom', C23: 'leave.needC23',
+    } as Record<string, string>)[missing])).toBe(true);
+  });
+
+  it('ends only after the required evidence, introduction, and open room', () => {
+    const { state } = play3(['listen at the door', 'pick up the envelope', 'back of the envelope', 'wait', 'wait', 'watch from the threshold', 'sleeping figure', 'leave']);
+    expect(state.chapterEnded).toBe(true);
+    expect(state.history.at(-1)?.result).toBe('leave.complete');
+    expect(state.lines).toBeUndefined();
+    expect(state.history.some((h) => h.result === 'event.doorMissing')).toBe(true);
   });
 });
 
