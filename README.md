@@ -41,3 +41,7 @@ These give away the story:
 - [Test plan](docs/TEST_PLAN.md)
 
 Pictures and sound were made for this game. Fonts and software are listed in the [asset credits](docs/ASSET_CREDITS.md).
+
+## Licence
+
+[MIT](LICENSE). The fonts keep their own licences, listed in the [asset credits](docs/ASSET_CREDITS.md).
